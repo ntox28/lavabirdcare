@@ -1,0 +1,1051 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'antokbosok@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidNum(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    function isOptionalNumField(data, key, minVal, maxVal) {
+      return !(key in data) || data[key] == null || isValidNum(data[key], minVal, maxVal);
+    }
+
+    function isYmd(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isOptionalYmd(data, key) {
+      return !(key in data) || data[key] == null || isYmd(data[key]);
+    }
+
+    function isTimeHHMM(val) {
+      return val is string && val.size() == 5 && val.matches('^([01]\\d|2[0-3]):[0-5]\\d$');
+    }
+
+    function isOptionalTimeHHMM(data, key) {
+      return !(key in data) || data[key] == null || isTimeHHMM(data[key]);
+    }
+
+    function birdExists(userId, birdId) {
+      return birdId is int && exists(/databases/$(database)/documents/users/$(userId)/birds/$(string(birdId)));
+    }
+
+    // --- Connection Probe Path ---
+    match /test/{docId} {
+      allow get: if isValidId(docId);
+    }
+
+    // --- Admin Registry ---
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isAdmin()
+        && userId != request.auth.uid
+        && incoming().keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+        && incoming().keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+        && incoming().uid == userId
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    // --- Global Reference Collections (Public Read, Admin Write) ---
+    function isValidSpecies(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'commonName', 'scientificName', 'aliases', 'category',
+          'difficultyLevel', 'accentTone', 'characteristics', 'careGuide',
+          'feedingGuide', 'healthGuide', 'sunbathingGuide', 'bathingGuide',
+          'restGuide', 'masteringGuide', 'competitionGuide',
+          'recommendedSunMinutes', 'recommendedBathFrequency', 'isActive',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'slug', 'commonName', 'scientificName', 'aliases', 'category',
+          'difficultyLevel', 'imageUrl', 'accentTone', 'characteristics', 'careGuide',
+          'feedingGuide', 'healthGuide', 'sunbathingGuide', 'bathingGuide',
+          'restGuide', 'masteringGuide', 'competitionGuide',
+          'recommendedSunMinutes', 'recommendedBathFrequency', 'isActive',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is int && data.id > 0
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 80 && data.slug.matches('^[a-z0-9-]+$')
+        && data.commonName is string && data.commonName.size() >= 2 && data.commonName.size() <= 100
+        && data.scientificName is string && data.scientificName.size() >= 2 && data.scientificName.size() <= 120
+        && data.aliases is list && data.aliases.size() <= 20 && (data.aliases.size() == 0 || data.aliases[0] is string)
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.difficultyLevel in ['Pemula', 'Menengah', 'Mahir']
+        && isOptionalString(data, 'imageUrl', 600)
+        && data.accentTone is string && data.accentTone.matches('^#[0-9A-Fa-f]{6}$')
+        && data.characteristics is string && data.characteristics.size() <= 2000
+        && data.careGuide is string && data.careGuide.size() <= 2000
+        && data.feedingGuide is string && data.feedingGuide.size() <= 2000
+        && data.healthGuide is string && data.healthGuide.size() <= 2000
+        && data.sunbathingGuide is string && data.sunbathingGuide.size() <= 1500
+        && data.bathingGuide is string && data.bathingGuide.size() <= 1500
+        && data.restGuide is string && data.restGuide.size() <= 1500
+        && data.masteringGuide is string && data.masteringGuide.size() <= 1500
+        && data.competitionGuide is string && data.competitionGuide.size() <= 1500
+        && isValidNum(data.recommendedSunMinutes, 0, 240)
+        && data.recommendedBathFrequency is string && data.recommendedBathFrequency.size() <= 80
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /species/{speciesId} {
+      allow get: if isValidId(speciesId);
+      allow list: if true;
+      allow create: if isValidId(speciesId) && isAdmin() && isValidSpecies(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(speciesId) && isAdmin() && isValidSpecies(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'commonName', 'scientificName', 'aliases', 'category',
+          'difficultyLevel', 'imageUrl', 'accentTone', 'characteristics', 'careGuide',
+          'feedingGuide', 'healthGuide', 'sunbathingGuide', 'bathingGuide',
+          'restGuide', 'masteringGuide', 'competitionGuide',
+          'recommendedSunMinutes', 'recommendedBathFrequency', 'isActive', 'updatedAt'
+        ]);
+      allow delete: if isValidId(speciesId) && isAdmin();
+    }
+
+    function isValidCareTemplate(data) {
+      return data.keys().hasAll(['id', 'slug', 'title', 'description', 'speciesCategory', 'targetSpeciesSlugs', 'items', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'slug', 'title', 'description', 'speciesCategory', 'targetSpeciesSlugs', 'items', 'isActive', 'createdAt', 'updatedAt'])
+        && data.id is int && data.id > 0
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 80
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.description is string && data.description.size() <= 600
+        && data.speciesCategory is string && data.speciesCategory.size() <= 60
+        && data.targetSpeciesSlugs is list && data.targetSpeciesSlugs.size() <= 30 && (data.targetSpeciesSlugs.size() == 0 || data.targetSpeciesSlugs[0] is string)
+        && data.items is list && data.items.size() <= 30 && (data.items.size() == 0 || data.items[0] is map)
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /care_templates/{templateId} {
+      allow get: if isValidId(templateId);
+      allow list: if true;
+      allow create: if isValidId(templateId) && isAdmin() && isValidCareTemplate(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(templateId) && isAdmin() && isValidCareTemplate(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'title', 'description', 'speciesCategory', 'targetSpeciesSlugs', 'items', 'isActive', 'updatedAt'
+        ]);
+      allow delete: if isValidId(templateId) && isAdmin();
+    }
+
+    function isValidWeatherRule(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'title', 'description', 'category', 'severity', 'priority',
+          'matchMode', 'sunbathingAction', 'bathingAction', 'kerodongAction',
+          'recommendationText', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'slug', 'title', 'description', 'category', 'severity', 'priority',
+          'matchMode', 'minTempC', 'maxTempC', 'minHumidity', 'maxHumidity',
+          'minWindKmh', 'maxWindKmh', 'minPrecipitationMm', 'minPrecipitationProb',
+          'minUvIndex', 'weatherCodes', 'targetSpeciesSlugs', 'appliesToConditions',
+          'appliesToSensitivities', 'sunbathingAction', 'bathingAction', 'kerodongAction',
+          'recommendationText', 'feedingAdjustment', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.id is int && data.id > 0
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 80 && data.slug.matches('^[a-z0-9-]+$')
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && data.description is string && data.description.size() <= 600
+        && data.category is string && data.category.size() <= 60
+        && data.severity in ['optimal', 'caution', 'warning']
+        && isValidNum(data.priority, 1, 100)
+        && data.matchMode in ['ALL', 'ANY']
+        && isOptionalNumField(data, 'minTempC', -20, 60)
+        && isOptionalNumField(data, 'maxTempC', -20, 60)
+        && isOptionalNumField(data, 'minHumidity', 0, 100)
+        && isOptionalNumField(data, 'maxHumidity', 0, 100)
+        && isOptionalNumField(data, 'minWindKmh', 0, 200)
+        && isOptionalNumField(data, 'maxWindKmh', 0, 200)
+        && isOptionalNumField(data, 'minPrecipitationMm', 0, 500)
+        && isOptionalNumField(data, 'minPrecipitationProb', 0, 100)
+        && isOptionalNumField(data, 'minUvIndex', 0, 20)
+        && (!('weatherCodes' in data) || (data.weatherCodes is list && data.weatherCodes.size() <= 40 && (data.weatherCodes.size() == 0 || data.weatherCodes[0] is int)))
+        && (!('targetSpeciesSlugs' in data) || (data.targetSpeciesSlugs is list && data.targetSpeciesSlugs.size() <= 30 && (data.targetSpeciesSlugs.size() == 0 || data.targetSpeciesSlugs[0] is string)))
+        && (!('appliesToConditions' in data) || (data.appliesToConditions is list && data.appliesToConditions.size() <= 20 && (data.appliesToConditions.size() == 0 || data.appliesToConditions[0] is string)))
+        && (!('appliesToSensitivities' in data) || (data.appliesToSensitivities is list && data.appliesToSensitivities.size() <= 10 && (data.appliesToSensitivities.size() == 0 || data.appliesToSensitivities[0] is string)))
+        && data.sunbathingAction is string && data.sunbathingAction.size() <= 80
+        && data.bathingAction is string && data.bathingAction.size() <= 80
+        && data.kerodongAction is string && data.kerodongAction.size() <= 80
+        && data.recommendationText is string && data.recommendationText.size() <= 600
+        && isOptionalString(data, 'feedingAdjustment', 300)
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /weather_rules/{ruleId} {
+      allow get: if isValidId(ruleId);
+      allow list: if true;
+      allow create: if isValidId(ruleId) && isAdmin() && isValidWeatherRule(incoming())
+        && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(ruleId) && isAdmin() && isValidWeatherRule(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'title', 'description', 'category', 'severity', 'priority',
+          'matchMode', 'minTempC', 'maxTempC', 'minHumidity', 'maxHumidity',
+          'minWindKmh', 'maxWindKmh', 'minPrecipitationMm', 'minPrecipitationProb',
+          'minUvIndex', 'weatherCodes', 'targetSpeciesSlugs', 'appliesToConditions',
+          'appliesToSensitivities', 'sunbathingAction', 'bathingAction', 'kerodongAction',
+          'recommendationText', 'feedingAdjustment', 'isActive', 'updatedAt'
+        ]);
+      allow delete: if isValidId(ruleId) && isAdmin();
+    }
+
+    // --- User Profile (PII Isolated) ---
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['id', 'uid', 'email', 'city', 'preferredTheme', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'uid', 'email', 'displayName', 'avatarUrl', 'city',
+          'latitude', 'longitude', 'preferredTheme', 'createdAt', 'updatedAt'
+        ])
+        && data.id is int && data.id > 0
+        && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && isOptionalString(data, 'displayName', 120)
+        && isOptionalString(data, 'avatarUrl', 600)
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 100
+        && isOptionalNumField(data, 'latitude', -90, 90)
+        && isOptionalNumField(data, 'longitude', -180, 180)
+        && data.preferredTheme in ['light', 'dark']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().id == existing().id
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'avatarUrl', 'city', 'latitude', 'longitude', 'preferredTheme', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      // --- 1. Birds ---
+      function isValidBird(data) {
+        return data.keys().hasAll([
+            'id', 'userUid', 'speciesId', 'name', 'gender', 'ownershipStatus',
+            'conditionStatus', 'temperament', 'isCompetitionReady', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'userUid', 'speciesId', 'name', 'ringNumber', 'gender', 'ageMonths',
+            'acquiredDate', 'birthDate', 'originSource', 'ownershipStatus',
+            'conditionStatus', 'temperament', 'activityLevel', 'voiceCharacter',
+            'habits', 'strengths', 'weaknesses', 'cageEnvironment', 'restPattern',
+            'primaryFeedType', 'extraFeedType', 'bathingHabit', 'sunbathingHabit',
+            'customCareNotes', 'dailyFeedingPlan', 'sunbathingMinutes',
+            'isCompetitionReady', 'primaryPhotoId', 'primaryPhotoUrl', 'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.userUid == request.auth.uid
+          && data.speciesId is int && data.speciesId > 0
+          && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+          && isOptionalString(data, 'ringNumber', 60)
+          && data.gender is string && data.gender.size() <= 30
+          && isOptionalNumField(data, 'ageMonths', 0, 600)
+          && isOptionalYmd(data, 'acquiredDate')
+          && isOptionalYmd(data, 'birthDate')
+          && isOptionalString(data, 'originSource', 120)
+          && data.ownershipStatus is string && data.ownershipStatus.size() <= 50
+          && data.conditionStatus is string && data.conditionStatus.size() <= 60
+          && data.temperament is string && data.temperament.size() <= 60
+          && isOptionalString(data, 'activityLevel', 60)
+          && isOptionalString(data, 'voiceCharacter', 200)
+          && isOptionalString(data, 'habits', 400)
+          && isOptionalString(data, 'strengths', 400)
+          && isOptionalString(data, 'weaknesses', 400)
+          && isOptionalString(data, 'cageEnvironment', 300)
+          && isOptionalString(data, 'restPattern', 200)
+          && isOptionalString(data, 'primaryFeedType', 200)
+          && isOptionalString(data, 'extraFeedType', 200)
+          && isOptionalString(data, 'bathingHabit', 200)
+          && isOptionalString(data, 'sunbathingHabit', 200)
+          && isOptionalString(data, 'customCareNotes', 800)
+          && isOptionalString(data, 'dailyFeedingPlan', 400)
+          && isOptionalNumField(data, 'sunbathingMinutes', 0, 240)
+          && data.isCompetitionReady is bool
+          && isOptionalNumField(data, 'primaryPhotoId', 1, 999999999999999)
+          && isOptionalString(data, 'primaryPhotoUrl', 1000)
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /birds/{birdId} {
+        allow get: if isValidId(birdId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(birdId) && isVerifiedOwner(userId) && isValidBird(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(birdId) && isVerifiedOwner(userId) && isValidBird(incoming())
+          && incoming().id == existing().id
+          && incoming().userUid == existing().userUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'speciesId', 'name', 'ringNumber', 'gender', 'ageMonths',
+            'acquiredDate', 'birthDate', 'originSource', 'ownershipStatus',
+            'conditionStatus', 'temperament', 'activityLevel', 'voiceCharacter',
+            'habits', 'strengths', 'weaknesses', 'cageEnvironment', 'restPattern',
+            'primaryFeedType', 'extraFeedType', 'bathingHabit', 'sunbathingHabit',
+            'customCareNotes', 'dailyFeedingPlan', 'sunbathingMinutes',
+            'isCompetitionReady', 'primaryPhotoId', 'primaryPhotoUrl', 'updatedAt'
+          ]);
+        allow delete: if isValidId(birdId) && isVerifiedOwner(userId);
+      }
+
+      // --- 2. Bird Photos ---
+      function isValidBirdPhoto(data) {
+        return data.keys().hasAll([
+            'id', 'userUid', 'birdId', 'url', 'storagePath', 'mimeType',
+            'fileSizeBytes', 'isPrimary', 'sortOrder', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'userUid', 'birdId', 'url', 'storagePath', 'mimeType',
+            'fileSizeBytes', 'width', 'height', 'caption', 'isPrimary',
+            'sortOrder', 'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.userUid == request.auth.uid
+          && data.birdId is int && data.birdId > 0
+          && data.url is string && data.url.size() <= 1000
+          && data.storagePath is string && data.storagePath.size() <= 300
+          && data.mimeType in ['image/jpeg', 'image/png', 'image/webp']
+          && isValidNum(data.fileSizeBytes, 1, 5242880)
+          && isOptionalNumField(data, 'width', 1, 10000)
+          && isOptionalNumField(data, 'height', 1, 10000)
+          && isOptionalString(data, 'caption', 200)
+          && data.isPrimary is bool
+          && isValidNum(data.sortOrder, 0, 1000)
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /bird_photos/{photoId} {
+        allow get: if isValidId(photoId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(photoId) && isVerifiedOwner(userId) && isValidBirdPhoto(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time
+          && birdExists(userId, incoming().birdId);
+        allow update: if isValidId(photoId) && isVerifiedOwner(userId) && isValidBirdPhoto(incoming())
+          && incoming().id == existing().id
+          && incoming().userUid == existing().userUid
+          && incoming().birdId == existing().birdId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'url', 'storagePath', 'mimeType', 'fileSizeBytes', 'width',
+            'height', 'caption', 'isPrimary', 'sortOrder', 'updatedAt'
+          ]);
+        allow delete: if isValidId(photoId) && isVerifiedOwner(userId);
+      }
+
+      // --- 3. Bird Care Profiles ---
+      function isValidBirdCareProfile(data) {
+        return data.keys().hasAll(['id', 'birdId', 'userUid', 'weatherSensitivity', 'createdAt', 'updatedAt'])
+          && data.keys().hasOnly([
+            'id', 'birdId', 'userUid', 'feedType', 'feedFrequency', 'extraFoodSchedule',
+            'bathingPattern', 'bathingPreferredTime', 'sunbathingMinutes', 'sunbathingWindow',
+            'restStartTime', 'restEndTime', 'masteringHabit', 'careNotes',
+            'weatherSensitivity', 'competitionTargetNote', 'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.birdId is int && data.birdId > 0
+          && data.userUid == request.auth.uid
+          && isOptionalString(data, 'feedType', 200)
+          && isOptionalString(data, 'feedFrequency', 120)
+          && isOptionalString(data, 'extraFoodSchedule', 300)
+          && isOptionalString(data, 'bathingPattern', 200)
+          && isOptionalString(data, 'bathingPreferredTime', 60)
+          && isOptionalNumField(data, 'sunbathingMinutes', 0, 240)
+          && isOptionalString(data, 'sunbathingWindow', 100)
+          && isOptionalTimeHHMM(data, 'restStartTime')
+          && isOptionalTimeHHMM(data, 'restEndTime')
+          && isOptionalString(data, 'masteringHabit', 300)
+          && isOptionalString(data, 'careNotes', 1000)
+          && data.weatherSensitivity in ['Rendah', 'Normal', 'Tinggi']
+          && isOptionalString(data, 'competitionTargetNote', 400)
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /bird_care_profiles/{birdId} {
+        allow get: if isValidId(birdId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(birdId) && isVerifiedOwner(userId) && isValidBirdCareProfile(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time
+          && birdExists(userId, incoming().birdId);
+        allow update: if isValidId(birdId) && isVerifiedOwner(userId) && isValidBirdCareProfile(incoming())
+          && incoming().id == existing().id
+          && incoming().birdId == existing().birdId
+          && incoming().userUid == existing().userUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'feedType', 'feedFrequency', 'extraFoodSchedule', 'bathingPattern',
+            'bathingPreferredTime', 'sunbathingMinutes', 'sunbathingWindow',
+            'restStartTime', 'restEndTime', 'masteringHabit', 'careNotes',
+            'weatherSensitivity', 'competitionTargetNote', 'updatedAt'
+          ]);
+        allow delete: if isValidId(birdId) && isVerifiedOwner(userId);
+      }
+
+      // --- 4. Care Schedules ---
+      function isValidCareSchedule(data) {
+        return data.keys().hasAll([
+            'id', 'userUid', 'birdId', 'activityName', 'category', 'scheduledTime',
+            'durationMinutes', 'recurrenceType', 'recurrenceDays', 'startDate',
+            'isActive', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'userUid', 'birdId', 'templateItemId', 'activityName', 'description',
+            'category', 'scheduledTime', 'durationMinutes', 'recurrenceType',
+            'recurrenceDays', 'startDate', 'endDate', 'isActive', 'notesAndWarnings',
+            'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.userUid == request.auth.uid
+          && data.birdId is int && data.birdId > 0
+          && isOptionalNumField(data, 'templateItemId', 1, 999999999999999)
+          && data.activityName is string && data.activityName.size() >= 2 && data.activityName.size() <= 120
+          && isOptionalString(data, 'description', 500)
+          && data.category is string && data.category.size() <= 40
+          && isTimeHHMM(data.scheduledTime)
+          && isValidNum(data.durationMinutes, 1, 720)
+          && data.recurrenceType in ['daily', 'every_2_days', 'weekly', 'custom_days', 'once']
+          && data.recurrenceDays is list && data.recurrenceDays.size() <= 7 && (data.recurrenceDays.size() == 0 || data.recurrenceDays[0] is int)
+          && isYmd(data.startDate)
+          && isOptionalYmd(data, 'endDate')
+          && data.isActive is bool
+          && isOptionalString(data, 'notesAndWarnings', 500)
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /care_schedules/{scheduleId} {
+        allow get: if isValidId(scheduleId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(scheduleId) && isVerifiedOwner(userId) && isValidCareSchedule(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time
+          && birdExists(userId, incoming().birdId);
+        allow update: if isValidId(scheduleId) && isVerifiedOwner(userId) && isValidCareSchedule(incoming())
+          && incoming().id == existing().id
+          && incoming().userUid == existing().userUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'birdId', 'templateItemId', 'activityName', 'description', 'category',
+            'scheduledTime', 'durationMinutes', 'recurrenceType', 'recurrenceDays',
+            'startDate', 'endDate', 'isActive', 'notesAndWarnings', 'updatedAt'
+          ]);
+        allow delete: if isValidId(scheduleId) && isVerifiedOwner(userId);
+      }
+
+      // --- 5. Care Adjustments ---
+      function isValidCareAdjustment(data) {
+        return data.keys().hasAll([
+            'id', 'userUid', 'scheduleId', 'targetDate', 'adjustmentType', 'isSkipped', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'userUid', 'scheduleId', 'targetDate', 'adjustmentType',
+            'adjustedTime', 'adjustedDurationMinutes', 'reason', 'isSkipped', 'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.userUid == request.auth.uid
+          && data.scheduleId is int && data.scheduleId > 0
+          && isYmd(data.targetDate)
+          && data.adjustmentType in ['reschedule', 'skip', 'shorten']
+          && isOptionalTimeHHMM(data, 'adjustedTime')
+          && isOptionalNumField(data, 'adjustedDurationMinutes', 1, 720)
+          && isOptionalString(data, 'reason', 300)
+          && data.isSkipped is bool
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /care_adjustments/{adjustmentId} {
+        allow get: if isValidId(adjustmentId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(adjustmentId) && isVerifiedOwner(userId) && isValidCareAdjustment(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(adjustmentId) && isVerifiedOwner(userId) && isValidCareAdjustment(incoming())
+          && incoming().id == existing().id
+          && incoming().userUid == existing().userUid
+          && incoming().scheduleId == existing().scheduleId
+          && incoming().targetDate == existing().targetDate
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'adjustmentType', 'adjustedTime', 'adjustedDurationMinutes', 'reason', 'isSkipped', 'updatedAt'
+          ]);
+        allow delete: if isValidId(adjustmentId) && isVerifiedOwner(userId);
+      }
+
+      // --- 6. Care Logs ---
+      function isValidCareLog(data) {
+        return data.keys().hasAll([
+            'id', 'userUid', 'birdId', 'activityDate', 'activityName', 'category',
+            'status', 'completedAt', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'userUid', 'birdId', 'scheduleId', 'activityDate', 'activityName',
+            'category', 'scheduledTime', 'durationMinutes', 'status',
+            'completedAt', 'userNotes', 'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.userUid == request.auth.uid
+          && data.birdId is int && data.birdId > 0
+          && isOptionalNumField(data, 'scheduleId', 1, 999999999999999)
+          && isYmd(data.activityDate)
+          && data.activityName is string && data.activityName.size() >= 1 && data.activityName.size() <= 120
+          && data.category is string && data.category.size() <= 40
+          && isOptionalTimeHHMM(data, 'scheduledTime')
+          && isOptionalNumField(data, 'durationMinutes', 1, 720)
+          && data.status in ['completed', 'skipped', 'postponed']
+          && (data.completedAt is timestamp || data.completedAt is string)
+          && isOptionalString(data, 'userNotes', 500)
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /care_logs/{logId} {
+        allow get: if isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(logId) && isVerifiedOwner(userId) && isValidCareLog(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time
+          && birdExists(userId, incoming().birdId);
+        allow update: if isValidId(logId) && isVerifiedOwner(userId) && isValidCareLog(incoming())
+          && incoming().id == existing().id
+          && incoming().userUid == existing().userUid
+          && incoming().birdId == existing().birdId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'userNotes', 'completedAt', 'updatedAt']);
+        allow delete: if isValidId(logId) && isVerifiedOwner(userId);
+      }
+
+      // --- 7. Health Logs ---
+      function isValidHealthLog(data) {
+        return data.keys().hasAll([
+            'id', 'userUid', 'birdId', 'recordedDate', 'overallStatus',
+            'appetiteLevel', 'droppingsCondition', 'activityEnergy', 'vocalQuality',
+            'featherCondition', 'breathingCondition', 'symptoms', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'userUid', 'birdId', 'recordedDate', 'recordedTime', 'overallStatus', 'weightGrams',
+            'appetiteLevel', 'droppingsCondition', 'activityEnergy', 'vocalQuality',
+            'featherCondition', 'breathingCondition', 'symptoms', 'treatmentGiven',
+            'notes', 'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.userUid == request.auth.uid
+          && data.birdId is int && data.birdId > 0
+          && isYmd(data.recordedDate)
+          && isOptionalTimeHHMM(data, 'recordedTime')
+          && data.overallStatus is string && data.overallStatus.size() <= 40
+          && isOptionalNumField(data, 'weightGrams', 5, 2000)
+          && isValidNum(data.appetiteLevel, 1, 5)
+          && data.droppingsCondition is string && data.droppingsCondition.size() <= 40
+          && isValidNum(data.activityEnergy, 1, 5)
+          && isValidNum(data.vocalQuality, 1, 5)
+          && data.featherCondition is string && data.featherCondition.size() <= 40
+          && data.breathingCondition is string && data.breathingCondition.size() <= 40
+          && data.symptoms is list && data.symptoms.size() <= 20 && (data.symptoms.size() == 0 || data.symptoms[0] is string)
+          && isOptionalString(data, 'treatmentGiven', 600)
+          && isOptionalString(data, 'notes', 600)
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /health_logs/{logId} {
+        allow get: if isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(logId) && isVerifiedOwner(userId) && isValidHealthLog(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time
+          && birdExists(userId, incoming().birdId);
+        allow update: if isValidId(logId) && isVerifiedOwner(userId) && isValidHealthLog(incoming())
+          && incoming().id == existing().id
+          && incoming().userUid == existing().userUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'birdId', 'recordedDate', 'recordedTime', 'overallStatus', 'weightGrams',
+            'appetiteLevel', 'droppingsCondition', 'activityEnergy', 'vocalQuality',
+            'featherCondition', 'breathingCondition', 'symptoms', 'treatmentGiven',
+            'notes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(logId) && isVerifiedOwner(userId);
+      }
+
+      // --- 8. Moulting Cycles ---
+      function isValidMoultingCycle(data) {
+        return data.keys().hasAll([
+            'id', 'userUid', 'birdId', 'cycleName', 'startDate', 'phase',
+            'featherDropIntensity', 'wingTailProgressPercent', 'isActive',
+            'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'userUid', 'birdId', 'cycleName', 'startDate', 'endDate',
+            'phase', 'featherDropIntensity', 'wingTailProgressPercent',
+            'masteringFocus', 'careAdjustmentsNote', 'isActive', 'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.userUid == request.auth.uid
+          && data.birdId is int && data.birdId > 0
+          && data.cycleName is string && data.cycleName.size() >= 2 && data.cycleName.size() <= 120
+          && isYmd(data.startDate)
+          && isOptionalYmd(data, 'endDate')
+          && data.phase is string && data.phase.size() <= 60
+          && data.featherDropIntensity is string && data.featherDropIntensity.size() <= 40
+          && isValidNum(data.wingTailProgressPercent, 0, 100)
+          && isOptionalString(data, 'masteringFocus', 200)
+          && isOptionalString(data, 'careAdjustmentsNote', 600)
+          && data.isActive is bool
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /moulting_cycles/{cycleId} {
+        allow get: if isValidId(cycleId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(cycleId) && isVerifiedOwner(userId) && isValidMoultingCycle(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time
+          && birdExists(userId, incoming().birdId);
+        allow update: if isValidId(cycleId) && isVerifiedOwner(userId) && isValidMoultingCycle(incoming())
+          && incoming().id == existing().id
+          && incoming().userUid == existing().userUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'birdId', 'cycleName', 'startDate', 'endDate', 'phase',
+            'featherDropIntensity', 'wingTailProgressPercent',
+            'masteringFocus', 'careAdjustmentsNote', 'isActive', 'updatedAt'
+          ]);
+        allow delete: if isValidId(cycleId) && isVerifiedOwner(userId);
+      }
+
+      // --- 9. Custom Mastering Tracks ---
+      function isValidMasteringTrack(data) {
+        return data.keys().hasAll([
+            'id', 'userUid', 'title', 'sourceBirdName', 'category', 'recommendedPhase',
+            'recommendedSpeciesSlugs', 'durationSeconds', 'mimeType', 'fileSizeBytes',
+            'isSystemDefault', 'audioUrl', 'storageKey', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'userUid', 'slug', 'title', 'sourceBirdName', 'category',
+            'recommendedPhase', 'recommendedSpeciesSlugs', 'durationSeconds', 'storageKey',
+            'mimeType', 'fileSizeBytes', 'synthPreset', 'notes', 'isSystemDefault',
+            'audioUrl', 'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.userUid == request.auth.uid
+          && isOptionalString(data, 'slug', 120)
+          && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+          && data.sourceBirdName is string && data.sourceBirdName.size() >= 1 && data.sourceBirdName.size() <= 80
+          && data.category is string && data.category.size() <= 60
+          && data.recommendedPhase is string && data.recommendedPhase.size() <= 60
+          && data.recommendedSpeciesSlugs is list && data.recommendedSpeciesSlugs.size() <= 20 && (data.recommendedSpeciesSlugs.size() == 0 || data.recommendedSpeciesSlugs[0] is string)
+          && isValidNum(data.durationSeconds, 1, 3600)
+          && data.mimeType is string && data.mimeType.size() <= 60
+          && isValidNum(data.fileSizeBytes, 1, 15728640)
+          && isOptionalString(data, 'synthPreset', 60)
+          && isOptionalString(data, 'notes', 500)
+          && data.isSystemDefault == false
+          && data.audioUrl is string && data.audioUrl.size() <= 1000
+          && data.storageKey is string && data.storageKey.size() <= 300
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /mastering_tracks/{trackId} {
+        allow get: if isValidId(trackId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(trackId) && isVerifiedOwner(userId) && isValidMasteringTrack(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(trackId) && isVerifiedOwner(userId);
+      }
+
+      // --- 10. Mastering Playlists ---
+      function isValidMasteringPlaylist(data) {
+        return data.keys().hasAll([
+            'id', 'userUid', 'name', 'targetPhase', 'defaultVolumePercent',
+            'defaultTimerMinutes', 'gapSeconds', 'loopMode', 'isActive', 'items',
+            'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'userUid', 'birdId', 'name', 'description', 'targetPhase',
+            'defaultVolumePercent', 'defaultTimerMinutes', 'gapSeconds', 'loopMode',
+            'isActive', 'items', 'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.userUid == request.auth.uid
+          && isOptionalNumField(data, 'birdId', 1, 999999999999999)
+          && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+          && isOptionalString(data, 'description', 500)
+          && data.targetPhase is string && data.targetPhase.size() <= 60
+          && isValidNum(data.defaultVolumePercent, 5, 100)
+          && isValidNum(data.defaultTimerMinutes, 1, 480)
+          && isValidNum(data.gapSeconds, 0, 120)
+          && data.loopMode in ['repeat_all', 'repeat_one', 'once']
+          && data.isActive is bool
+          && data.items is list && data.items.size() <= 40 && (data.items.size() == 0 || data.items[0] is map)
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /mastering_playlists/{playlistId} {
+        allow get: if isValidId(playlistId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(playlistId) && isVerifiedOwner(userId) && isValidMasteringPlaylist(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time
+          && (!('birdId' in incoming()) || incoming().birdId == null || birdExists(userId, incoming().birdId));
+        allow update: if isValidId(playlistId) && isVerifiedOwner(userId) && isValidMasteringPlaylist(incoming())
+          && incoming().id == existing().id
+          && incoming().userUid == existing().userUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'birdId', 'name', 'description', 'targetPhase', 'defaultVolumePercent',
+            'defaultTimerMinutes', 'gapSeconds', 'loopMode', 'isActive', 'items', 'updatedAt'
+          ]);
+        allow delete: if isValidId(playlistId) && isVerifiedOwner(userId);
+      }
+
+      // --- 11. Mastering Sessions ---
+      function isValidMasteringSession(data) {
+        return data.keys().hasAll([
+            'id', 'userUid', 'playlistName', 'trackTitles', 'sessionDate',
+            'plannedMinutes', 'actualDurationSeconds', 'volumePercent',
+            'birdResponse', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'userUid', 'birdId', 'playlistId', 'playlistName', 'trackTitles',
+            'sessionDate', 'plannedMinutes', 'actualDurationSeconds', 'volumePercent',
+            'birdResponse', 'notes', 'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.userUid == request.auth.uid
+          && isOptionalNumField(data, 'birdId', 1, 999999999999999)
+          && isOptionalNumField(data, 'playlistId', 1, 999999999999999)
+          && data.playlistName is string && data.playlistName.size() <= 120
+          && data.trackTitles is list && data.trackTitles.size() <= 40 && (data.trackTitles.size() == 0 || data.trackTitles[0] is string)
+          && isYmd(data.sessionDate)
+          && isValidNum(data.plannedMinutes, 1, 480)
+          && isValidNum(data.actualDurationSeconds, 1, 28800)
+          && isValidNum(data.volumePercent, 5, 100)
+          && data.birdResponse is string && data.birdResponse.size() <= 80
+          && isOptionalString(data, 'notes', 500)
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /mastering_sessions/{sessionId} {
+        allow get: if isValidId(sessionId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(sessionId) && isVerifiedOwner(userId) && isValidMasteringSession(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time
+          && (!('birdId' in incoming()) || incoming().birdId == null || birdExists(userId, incoming().birdId));
+        allow update: if false;
+        allow delete: if isValidId(sessionId) && isVerifiedOwner(userId);
+      }
+
+      // --- 12. Competitions ---
+      function isValidCompetition(data) {
+        return data.keys().hasAll([
+            'id', 'userUid', 'birdId', 'eventName', 'eventDate', 'classCategory',
+            'status', 'prepChecklist', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'userUid', 'birdId', 'eventName', 'organizer', 'location',
+            'eventDate', 'eventTime', 'classCategory', 'ticketPrice', 'gantanganNumber',
+            'status', 'placement', 'scoreNotes', 'preCompNotes', 'prepChecklist',
+            'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.userUid == request.auth.uid
+          && data.birdId is int && data.birdId > 0
+          && data.eventName is string && data.eventName.size() >= 2 && data.eventName.size() <= 120
+          && isOptionalString(data, 'organizer', 100)
+          && isOptionalString(data, 'location', 140)
+          && isYmd(data.eventDate)
+          && isOptionalTimeHHMM(data, 'eventTime')
+          && data.classCategory is string && data.classCategory.size() >= 2 && data.classCategory.size() <= 80
+          && isOptionalNumField(data, 'ticketPrice', 0, 100000000)
+          && isOptionalString(data, 'gantanganNumber', 30)
+          && data.status in ['Terjadwal', 'Persiapan', 'Selesai', 'Batal']
+          && isOptionalString(data, 'placement', 60)
+          && isOptionalString(data, 'scoreNotes', 400)
+          && isOptionalString(data, 'preCompNotes', 500)
+          && data.prepChecklist is list && data.prepChecklist.size() <= 30 && (data.prepChecklist.size() == 0 || data.prepChecklist[0] is map)
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /competitions/{competitionId} {
+        allow get: if isValidId(competitionId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(competitionId) && isVerifiedOwner(userId) && isValidCompetition(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time
+          && birdExists(userId, incoming().birdId);
+        allow update: if isValidId(competitionId) && isVerifiedOwner(userId) && isValidCompetition(incoming())
+          && incoming().id == existing().id
+          && incoming().userUid == existing().userUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (!(existing().status in ['Selesai', 'Batal']) && incoming().diff(existing()).affectedKeys().hasOnly([
+              'birdId', 'eventName', 'organizer', 'location', 'eventDate', 'eventTime',
+              'classCategory', 'ticketPrice', 'gantanganNumber', 'status', 'placement',
+              'scoreNotes', 'preCompNotes', 'prepChecklist', 'updatedAt'
+            ])) ||
+            (existing().status == 'Selesai' && incoming().status == 'Selesai' && incoming().diff(existing()).affectedKeys().hasOnly([
+              'placement', 'scoreNotes', 'updatedAt'
+            ]))
+          );
+        allow delete: if isValidId(competitionId) && isVerifiedOwner(userId);
+      }
+
+      // --- 13. Competition Logs ---
+      function isValidCompetitionLog(data) {
+        return data.keys().hasAll([
+            'id', 'userUid', 'birdId', 'logDate', 'eventName', 'classCategory',
+            'staminaScore', 'mentalScore', 'vocalOutputScore', 'fieldBehavior',
+            'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'userUid', 'birdId', 'competitionId', 'logDate', 'eventName',
+            'classCategory', 'gantanganNumber', 'placement', 'staminaScore',
+            'mentalScore', 'vocalOutputScore', 'fieldBehavior', 'weatherCondition',
+            'efSettingUsed', 'evaluationNotes', 'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.userUid == request.auth.uid
+          && data.birdId is int && data.birdId > 0
+          && isOptionalNumField(data, 'competitionId', 1, 999999999999999)
+          && isYmd(data.logDate)
+          && data.eventName is string && data.eventName.size() >= 2 && data.eventName.size() <= 120
+          && data.classCategory is string && data.classCategory.size() >= 2 && data.classCategory.size() <= 80
+          && isOptionalString(data, 'gantanganNumber', 30)
+          && isOptionalString(data, 'placement', 60)
+          && isValidNum(data.staminaScore, 1, 5)
+          && isValidNum(data.mentalScore, 1, 5)
+          && isValidNum(data.vocalOutputScore, 1, 5)
+          && data.fieldBehavior is string && data.fieldBehavior.size() <= 60
+          && isOptionalString(data, 'weatherCondition', 80)
+          && isOptionalString(data, 'efSettingUsed', 200)
+          && isOptionalString(data, 'evaluationNotes', 600)
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /competition_logs/{logId} {
+        allow get: if isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(logId) && isVerifiedOwner(userId) && isValidCompetitionLog(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time
+          && birdExists(userId, incoming().birdId);
+        allow update: if isValidId(logId) && isVerifiedOwner(userId) && isValidCompetitionLog(incoming())
+          && incoming().id == existing().id
+          && incoming().userUid == existing().userUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'birdId', 'competitionId', 'logDate', 'eventName', 'classCategory',
+            'gantanganNumber', 'placement', 'staminaScore', 'mentalScore',
+            'vocalOutputScore', 'fieldBehavior', 'weatherCondition',
+            'efSettingUsed', 'evaluationNotes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(logId) && isVerifiedOwner(userId);
+      }
+
+      // --- 14. Notifications ---
+      function isValidNotification(data) {
+        return data.keys().hasAll([
+            'id', 'userUid', 'category', 'severity', 'title', 'message',
+            'isRead', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'userUid', 'dedupeKey', 'category', 'severity', 'title',
+            'message', 'actionUrl', 'relatedBirdId', 'isRead', 'readAt',
+            'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.userUid == request.auth.uid
+          && isOptionalString(data, 'dedupeKey', 160)
+          && data.category is string && data.category.size() <= 40
+          && data.severity in ['info', 'warning', 'urgent']
+          && data.title is string && data.title.size() <= 180
+          && data.message is string && data.message.size() <= 600
+          && isOptionalString(data, 'actionUrl', 200)
+          && isOptionalNumField(data, 'relatedBirdId', 1, 999999999999999)
+          && data.isRead is bool
+          && (!('readAt' in data) || data.readAt == null || data.readAt is timestamp)
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isValidId(notificationId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(notificationId) && isVerifiedOwner(userId) && isValidNotification(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(notificationId) && isVerifiedOwner(userId) && isValidNotification(incoming())
+          && incoming().id == existing().id
+          && incoming().userUid == existing().userUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'readAt', 'updatedAt']);
+        allow delete: if isValidId(notificationId) && isVerifiedOwner(userId);
+      }
+
+      // --- 15. Notification Preferences ---
+      function isValidNotificationPref(data) {
+        return data.keys().hasAll([
+            'id', 'userUid', 'enableCareReminders', 'enableWeatherAlerts',
+            'enableCompetitionReminders', 'enableHealthAlerts', 'browserPushEnabled',
+            'quietHoursStart', 'quietHoursEnd', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'userUid', 'enableCareReminders', 'enableWeatherAlerts',
+            'enableCompetitionReminders', 'enableHealthAlerts', 'browserPushEnabled',
+            'quietHoursStart', 'quietHoursEnd', 'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.userUid == request.auth.uid
+          && data.enableCareReminders is bool
+          && data.enableWeatherAlerts is bool
+          && data.enableCompetitionReminders is bool
+          && data.enableHealthAlerts is bool
+          && data.browserPushEnabled is bool
+          && isTimeHHMM(data.quietHoursStart)
+          && isTimeHHMM(data.quietHoursEnd)
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /preferences/{prefId} {
+        allow get: if isValidId(prefId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(prefId) && prefId == 'notifications'
+          && isVerifiedOwner(userId) && isValidNotificationPref(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if isValidId(prefId) && prefId == 'notifications'
+          && isVerifiedOwner(userId) && isValidNotificationPref(incoming())
+          && incoming().id == existing().id
+          && incoming().userUid == existing().userUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'enableCareReminders', 'enableWeatherAlerts',
+            'enableCompetitionReminders', 'enableHealthAlerts',
+            'browserPushEnabled', 'quietHoursStart', 'quietHoursEnd', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      // --- 16. AI Consultations ---
+      function isValidAiConsultation(data) {
+        return data.keys().hasAll([
+            'id', 'userUid', 'topic', 'userQuestion', 'aiAnswer',
+            'modelUsed', 'contextSnapshot', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'userUid', 'birdId', 'birdName', 'topic', 'userQuestion',
+            'aiAnswer', 'modelUsed', 'contextSnapshot', 'createdAt', 'updatedAt'
+          ])
+          && data.id is int && data.id > 0
+          && data.userUid == request.auth.uid
+          && isOptionalNumField(data, 'birdId', 1, 999999999999999)
+          && isOptionalString(data, 'birdName', 100)
+          && data.topic is string && data.topic.size() <= 60
+          && data.userQuestion is string && data.userQuestion.size() >= 3 && data.userQuestion.size() <= 1000
+          && data.aiAnswer is string && data.aiAnswer.size() >= 1 && data.aiAnswer.size() <= 15000
+          && data.modelUsed is string && data.modelUsed.size() <= 80
+          && data.contextSnapshot is map
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      match /ai_consultations/{consultationId} {
+        allow get: if isValidId(consultationId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().userUid == request.auth.uid;
+        allow create: if isValidId(consultationId) && isVerifiedOwner(userId) && isValidAiConsultation(incoming())
+          && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(consultationId) && isVerifiedOwner(userId);
+      }
+    }
+  }
+}

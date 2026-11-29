@@ -1,0 +1,468 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna terautentikasi dan preferensi aplikasi (kota, tema).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number", "description": "ID numerik lokal profil" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "preferredTheme": { "type": "string", "enum": ["light", "dark"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "email", "city", "preferredTheme", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Penanda hak akses administrator berbasis keberadaan dokumen.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "BirdSpecies": {
+      "title": "BirdSpecies",
+      "description": "Ensiklopedia spesies burung kicau global yang dikelola admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "slug": { "type": "string", "pattern": "^[a-z0-9-]+$", "maxLength": 80 },
+        "commonName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "scientificName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "aliases": { "type": "array" },
+        "category": { "type": "string", "maxLength": 60 },
+        "difficultyLevel": { "type": "string", "enum": ["Pemula", "Menengah", "Mahir"] },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "accentTone": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "characteristics": { "type": "string", "maxLength": 2000 },
+        "careGuide": { "type": "string", "maxLength": 2000 },
+        "feedingGuide": { "type": "string", "maxLength": 2000 },
+        "healthGuide": { "type": "string", "maxLength": 2000 },
+        "sunbathingGuide": { "type": "string", "maxLength": 1200 },
+        "bathingGuide": { "type": "string", "maxLength": 1200 },
+        "restGuide": { "type": "string", "maxLength": 1200 },
+        "masteringGuide": { "type": "string", "maxLength": 1200 },
+        "competitionGuide": { "type": "string", "maxLength": 1200 },
+        "recommendedSunMinutes": { "type": "number" },
+        "recommendedBathFrequency": { "type": "string", "maxLength": 80 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "commonName", "scientificName", "category", "difficultyLevel", "isActive", "createdAt", "updatedAt"]
+    },
+    "CareTemplate": {
+      "title": "CareTemplate",
+      "description": "Template perawatan harian global berdasarkan kategori/spesies.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "slug": { "type": "string", "maxLength": 80 },
+        "name": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "speciesId": { "type": "number" },
+        "speciesCategory": { "type": "string", "maxLength": 60 },
+        "items": { "type": "array" },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "name", "items", "isActive", "createdAt", "updatedAt"]
+    },
+    "WeatherRule": {
+      "title": "WeatherRule",
+      "description": "Aturan evaluasi cuaca untuk rekomendasi penjemuran, mandi, dan kerodong.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "slug": { "type": "string", "pattern": "^[a-z0-9-]+$", "maxLength": 80 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "maxLength": 60 },
+        "severity": { "type": "string", "enum": ["optimal", "caution", "warning"] },
+        "priority": { "type": "number" },
+        "matchMode": { "type": "string", "enum": ["ALL", "ANY"] },
+        "sunbathingAction": { "type": "string", "maxLength": 80 },
+        "bathingAction": { "type": "string", "maxLength": 80 },
+        "kerodongAction": { "type": "string", "maxLength": 80 },
+        "recommendationText": { "type": "string", "maxLength": 600 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "title", "category", "severity", "priority", "matchMode", "recommendationText", "isActive", "createdAt", "updatedAt"]
+    },
+    "Bird": {
+      "title": "Bird",
+      "description": "Data individu burung peliharaan milik pengguna.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "userUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "speciesId": { "type": "number" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "ringNumber": { "type": "string", "maxLength": 60 },
+        "gender": { "type": "string", "maxLength": 30 },
+        "conditionStatus": { "type": "string", "maxLength": 60 },
+        "temperament": { "type": "string", "maxLength": 60 },
+        "isCompetitionReady": { "type": "boolean" },
+        "primaryPhotoId": { "type": "number" },
+        "primaryPhotoUrl": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "speciesId", "name", "gender", "conditionStatus", "temperament", "isCompetitionReady", "createdAt", "updatedAt"]
+    },
+    "BirdPhoto": {
+      "title": "BirdPhoto",
+      "description": "Metadata foto burung dengan tautan Firebase Storage.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "birdId": { "type": "number" },
+        "url": { "type": "string", "maxLength": 800 },
+        "storagePath": { "type": "string", "maxLength": 300 },
+        "mimeType": { "type": "string", "maxLength": 40 },
+        "fileSizeBytes": { "type": "number" },
+        "caption": { "type": "string", "maxLength": 200 },
+        "isPrimary": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "birdId", "url", "storagePath", "mimeType", "fileSizeBytes", "isPrimary", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "BirdCareProfile": {
+      "title": "BirdCareProfile",
+      "description": "Konfigurasi perawatan individual burung terpisah dari panduan spesies.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "birdId": { "type": "number" },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "weatherSensitivity": { "type": "string", "enum": ["Rendah", "Normal", "Tinggi"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "birdId", "userUid", "weatherSensitivity", "createdAt", "updatedAt"]
+    },
+    "CareSchedule": {
+      "title": "CareSchedule",
+      "description": "Jadwal perawatan harian berulang atau tunggal milik pengguna.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "birdId": { "type": "number" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 40 },
+        "scheduledTime": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+        "durationMinutes": { "type": "number" },
+        "recurrenceType": { "type": "string", "enum": ["daily", "every_2_days", "weekly", "custom_days", "once"] },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "birdId", "title", "category", "scheduledTime", "durationMinutes", "recurrenceType", "isActive", "createdAt", "updatedAt"]
+    },
+    "CareAdjustment": {
+      "title": "CareAdjustment",
+      "description": "Penyesuaian satu tanggal spesifik untuk jadwal perawatan.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "scheduleId": { "type": "number" },
+        "adjustmentDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "action": { "type": "string", "enum": ["reschedule", "skip"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "scheduleId", "adjustmentDate", "action", "createdAt", "updatedAt"]
+    },
+    "CareLog": {
+      "title": "CareLog",
+      "description": "Catatan riwayat penyelesaian atau penundaan aktivitas perawatan.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "birdId": { "type": "number" },
+        "logDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "activityTitle": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["completed", "skipped"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "birdId", "logDate", "activityTitle", "category", "status", "createdAt", "updatedAt"]
+    },
+    "HealthLog": {
+      "title": "HealthLog",
+      "description": "Log check-in kesehatan harian burung.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "birdId": { "type": "number" },
+        "recordedDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "overallStatus": { "type": "string", "maxLength": 40 },
+        "appetiteScore": { "type": "number" },
+        "energyScore": { "type": "number" },
+        "vocalScore": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "birdId", "recordedDate", "overallStatus", "appetiteScore", "energyScore", "vocalScore", "createdAt", "updatedAt"]
+    },
+    "MoultingCycle": {
+      "title": "MoultingCycle",
+      "description": "Pelacakan siklus dan fase mabung burung.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "birdId": { "type": "number" },
+        "cycleName": { "type": "string", "maxLength": 120 },
+        "startDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "phase": { "type": "string", "maxLength": 60 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "birdId", "cycleName", "startDate", "phase", "isActive", "createdAt", "updatedAt"]
+    },
+    "MasteringTrack": {
+      "title": "MasteringTrack",
+      "description": "Metadata audio masteran kustom milik pengguna.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "audioUrl": { "type": "string", "maxLength": 800 },
+        "isBuiltIn": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "title", "category", "audioUrl", "isBuiltIn", "createdAt", "updatedAt"]
+    },
+    "MasteringPlaylist": {
+      "title": "MasteringPlaylist",
+      "description": "Playlist pemasteran khusus per burung.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "birdId": { "type": "number" },
+        "name": { "type": "string", "maxLength": 120 },
+        "items": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "birdId", "name", "items", "createdAt", "updatedAt"]
+    },
+    "MasteringSession": {
+      "title": "MasteringSession",
+      "description": "Riwayat sesi pemasteran dan respons burung.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "birdId": { "type": "number" },
+        "sessionDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "durationMinutes": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "birdId", "sessionDate", "durationMinutes", "createdAt", "updatedAt"]
+    },
+    "Competition": {
+      "title": "Competition",
+      "description": "Jadwal lomba dan checklist persiapan H-7 sampai Hari-H.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "birdId": { "type": "number" },
+        "eventName": { "type": "string", "maxLength": 120 },
+        "eventDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "classCategory": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["Terjadwal", "Persiapan", "Selesai", "Batal"] },
+        "prepChecklist": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "birdId", "eventName", "eventDate", "classCategory", "status", "prepChecklist", "createdAt", "updatedAt"]
+    },
+    "CompetitionLog": {
+      "title": "CompetitionLog",
+      "description": "Catatan evaluasi gantangan burung.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "birdId": { "type": "number" },
+        "logDate": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "eventName": { "type": "string", "maxLength": 120 },
+        "classCategory": { "type": "string", "maxLength": 80 },
+        "staminaScore": { "type": "number" },
+        "mentalScore": { "type": "number" },
+        "vocalOutputScore": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "birdId", "logDate", "eventName", "classCategory", "staminaScore", "mentalScore", "vocalOutputScore", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Notifikasi pengingat terdeduplikasi untuk pengguna.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "maxLength": 40 },
+        "severity": { "type": "string", "enum": ["info", "warning", "urgent"] },
+        "title": { "type": "string", "maxLength": 180 },
+        "message": { "type": "string", "maxLength": 600 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "category", "severity", "title", "message", "isRead", "createdAt", "updatedAt"]
+    },
+    "NotificationPreference": {
+      "title": "NotificationPreference",
+      "description": "Pengaturan preferensi notifikasi dan jam tenang pengguna.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "enableCareReminders": { "type": "boolean" },
+        "enableWeatherAlerts": { "type": "boolean" },
+        "enableCompetitionReminders": { "type": "boolean" },
+        "enableHealthAlerts": { "type": "boolean" },
+        "browserPushEnabled": { "type": "boolean" },
+        "quietHoursStart": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+        "quietHoursEnd": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "enableCareReminders", "enableWeatherAlerts", "enableCompetitionReminders", "enableHealthAlerts", "browserPushEnabled", "quietHoursStart", "quietHoursEnd", "createdAt", "updatedAt"]
+    },
+    "AiConsultation": {
+      "title": "AiConsultation",
+      "description": "Riwayat konsultasi Asisten AI pengguna.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "number" },
+        "userUid": { "type": "string", "maxLength": 128 },
+        "topic": { "type": "string", "maxLength": 60 },
+        "userQuestion": { "type": "string", "maxLength": 1000 },
+        "aiAnswer": { "type": "string", "maxLength": 12000 },
+        "modelUsed": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userUid", "topic", "userQuestion", "aiAnswer", "modelUsed", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pengguna privat; akses baca/tulis dibatasi ke pemilik atau admin."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Registri peran admin terpisah dari profil agar pengguna tidak dapat menaikkan perannya sendiri."
+    },
+    "/species/{speciesId}": {
+      "schema": { "$ref": "#/entities/BirdSpecies" },
+      "description": "Katalog spesies burung kicau global."
+    },
+    "/care_templates/{templateId}": {
+      "schema": { "$ref": "#/entities/CareTemplate" },
+      "description": "Template perawatan harian global berdasarkan spesies."
+    },
+    "/weather_rules/{ruleId}": {
+      "schema": { "$ref": "#/entities/WeatherRule" },
+      "description": "Aturan evaluasi cuaca untuk rawatan burung."
+    },
+    "/users/{userId}/birds/{birdId}": {
+      "schema": { "$ref": "#/entities/Bird" },
+      "description": "Koleksi burung pribadi pengguna."
+    },
+    "/users/{userId}/bird_photos/{photoId}": {
+      "schema": { "$ref": "#/entities/BirdPhoto" },
+      "description": "Metadata foto burung milik pengguna."
+    },
+    "/users/{userId}/bird_care_profiles/{birdId}": {
+      "schema": { "$ref": "#/entities/BirdCareProfile" },
+      "description": "Profil perawatan individual per burung."
+    },
+    "/users/{userId}/care_schedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/CareSchedule" },
+      "description": "Jadwal rawatan harian milik pengguna."
+    },
+    "/users/{userId}/care_adjustments/{adjustmentId}": {
+      "schema": { "$ref": "#/entities/CareAdjustment" },
+      "description": "Penyesuaian jadwal pada tanggal tertentu."
+    },
+    "/users/{userId}/care_logs/{logId}": {
+      "schema": { "$ref": "#/entities/CareLog" },
+      "description": "Histori aktivitas perawatan."
+    },
+    "/users/{userId}/health_logs/{logId}": {
+      "schema": { "$ref": "#/entities/HealthLog" },
+      "description": "Riwayat check-in kesehatan burung."
+    },
+    "/users/{userId}/moulting_cycles/{cycleId}": {
+      "schema": { "$ref": "#/entities/MoultingCycle" },
+      "description": "Pelacakan siklus mabung burung."
+    },
+    "/users/{userId}/mastering_tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/MasteringTrack" },
+      "description": "Audio masteran kustom milik pengguna."
+    },
+    "/users/{userId}/mastering_playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/MasteringPlaylist" },
+      "description": "Playlist pemasteran per burung."
+    },
+    "/users/{userId}/mastering_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/MasteringSession" },
+      "description": "Riwayat sesi pemasteran burung."
+    },
+    "/users/{userId}/competitions/{competitionId}": {
+      "schema": { "$ref": "#/entities/Competition" },
+      "description": "Jadwal lomba dan checklist persiapan H-7 sampai Hari-H."
+    },
+    "/users/{userId}/competition_logs/{logId}": {
+      "schema": { "$ref": "#/entities/CompetitionLog" },
+      "description": "Catatan evaluasi gantangan burung."
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "Notifikasi terintegrasi pengguna."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/NotificationPreference" },
+      "description": "Preferensi notifikasi pengguna (dokumen 'notifications')."
+    },
+    "/users/{userId}/ai_consultations/{consultationId}": {
+      "schema": { "$ref": "#/entities/AiConsultation" },
+      "description": "Riwayat konsultasi AI pengguna."
+    }
+  }
+}

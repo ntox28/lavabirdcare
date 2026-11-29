@@ -1,0 +1,8 @@
+{
+  "name": "LaVa BirdCare",
+  "description": "Platform manajemen dan perawatan burung kicau berbasis Progressive Web App untuk mengelola koleksi burung, panduan spesies, jadwal harian, dan kesiapan lomba.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
