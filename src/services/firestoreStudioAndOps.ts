@@ -1885,15 +1885,14 @@ ${
   };
 }
 
+const CLIENT_AI_ASSISTANT_ENABLED = false;
+
 export async function fetchAiConsultations(birdId?: number): Promise<{
   consultations: AiConsultation[];
   geminiConfigured: boolean;
 }> {
   const user = requireAuthUser();
-  const [docs, healthRes] = await Promise.all([
-    listUserSubcollectionDocs(user.uid, 'ai_consultations'),
-    fetch('/api/health').then((r) => (r.ok ? r.json() : { geminiConfigured: true })).catch(() => ({ geminiConfigured: true })),
-  ]);
+  const docs = await listUserSubcollectionDocs(user.uid, 'ai_consultations');
 
   let items: AiConsultation[] = docs.map(({ data }) => ({
     id: Number(data.id),
@@ -1915,7 +1914,7 @@ export async function fetchAiConsultations(birdId?: number): Promise<{
 
   return {
     consultations: items,
-    geminiConfigured: Boolean((healthRes as { geminiConfigured?: boolean })?.geminiConfigured ?? true),
+    geminiConfigured: CLIENT_AI_ASSISTANT_ENABLED,
   };
 }
 
@@ -1924,6 +1923,11 @@ export async function askAiBirdAssistant(payload: {
   topic: AiTopic;
   question: string;
 }): Promise<AiConsultation> {
+  if (!CLIENT_AI_ASSISTANT_ENABLED) {
+    throw new Error(
+      'Fitur Asisten AI sedang dalam tahap pengembangan dan dinonaktifkan sementara.'
+    );
+  }
   await ensureCurrentUserProfile();
   const user = requireAuthUser();
   const token = await user.getIdToken();

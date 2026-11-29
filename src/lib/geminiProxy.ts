@@ -2,6 +2,7 @@ import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import { z } from 'zod';
 
 export const GEMINI_ASSISTANT_MODEL = 'gemini-4-hydrogen';
+export const AI_ASSISTANT_ENABLED = false;
 
 export const AI_TOPICS = [
   'Rawatan Harian',
@@ -36,6 +37,7 @@ export class AiConfigError extends Error {
 }
 
 export function isGeminiConfigured(): boolean {
+  if (!AI_ASSISTANT_ENABLED) return false;
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   return Boolean(apiKey && apiKey !== 'MY_GEMINI_API_KEY');
 }
@@ -45,6 +47,13 @@ export async function askGeminiBirdAssistant(params: {
   question: string;
   promptContextText?: string;
 }): Promise<{ answer: string; modelUsed: string }> {
+  if (!AI_ASSISTANT_ENABLED) {
+    throw new AiConfigError(
+      'Fitur Asisten AI sedang dalam tahap pengembangan dan dinonaktifkan sementara.',
+      503
+    );
+  }
+
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new AiConfigError(

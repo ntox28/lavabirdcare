@@ -1,22 +1,20 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  AlertTriangle,
   Bot,
+  Clock,
   LogIn,
-  Send,
   Sparkles,
   Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../hooks/useAuth';
 import {
-  askAiBirdAssistant,
   deleteAiConsultationRecord,
   fetchAiConsultations,
   fetchUserBirds,
 } from '../services/api';
-import type { AiConsultation, AiTopic } from '../types/birdcare';
+import type { AiTopic } from '../types/birdcare';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Skeleton } from '../components/ui/dialog';
@@ -31,30 +29,22 @@ const AI_TOPICS: AiTopic[] = [
   'Umum',
 ];
 
-const QUICK_PROMPTS: Array<{ topic: AiTopic; label: string; prompt: string }> = [
+const QUICK_PROMPTS: Array<{ topic: AiTopic; label: string }> = [
   {
     topic: 'Rawatan Harian',
     label: 'Evaluasi settingan pakan & jemur',
-    prompt:
-      'Berdasarkan profil individu burung dan kondisi cuaca saat ini, bagaimana rekomendasi penyesuaian durasi jemur dan porsi Extra Fooding hari ini?',
   },
   {
     topic: 'Setting Lomba',
     label: 'Persiapan H-3 menuju lomba',
-    prompt:
-      'Burung akan turun lomba akhir pekan ini. Susunkan panduan bertahap H-3 sampai Hari-H sesuai karakter dan riwayat gantangan terakhir.',
   },
   {
     topic: 'Kesehatan & Mabung',
     label: 'Rawatan saat fase mabung',
-    prompt:
-      'Apa langkah perawatan aman untuk pola mandi, penjemuran, kerodong, dan pemasteran berdasarkan kondisi kesehatan serta fase mabung burung ini?',
   },
   {
     topic: 'Pemasteran',
     label: 'Strategi pemasteran efektif',
-    prompt:
-      'Rekomendasikan durasi, volume, dan kombinasi materi suara masteran yang cocok untuk karakter dan kondisi burung ini.',
   },
 ];
 
@@ -65,7 +55,6 @@ export const AIAssistantPage: React.FC = () => {
   const [selectedBirdId, setSelectedBirdId] = useState<string>('');
   const [topic, setTopic] = useState<AiTopic>('Rawatan Harian');
   const [question, setQuestion] = useState('');
-  const [latestAnswer, setLatestAnswer] = useState<AiConsultation | null>(null);
 
   const numericBirdId = selectedBirdId
     ? Number.parseInt(selectedBirdId, 10)
@@ -85,30 +74,9 @@ export const AIAssistantPage: React.FC = () => {
     enabled: Boolean(firebaseUser),
   });
 
-  const askMutation = useMutation({
-    mutationFn: () =>
-      askAiBirdAssistant({
-        birdId: numericBirdId ?? null,
-        topic,
-        question: question.trim(),
-      }),
-    onSuccess: (created) => {
-      setLatestAnswer(created);
-      setQuestion('');
-      toast.success('Analisis Asisten AI berhasil dibuat.');
-      queryClient.invalidateQueries({ queryKey: ['ai-consultations'] });
-    },
-    onError: (err: Error) => {
-      toast.error(err.message || 'Gagal menghubungi Asisten AI.');
-    },
-  });
-
   const deleteMutation = useMutation({
     mutationFn: deleteAiConsultationRecord,
-    onSuccess: (_res, deletedId) => {
-      if (latestAnswer?.id === deletedId) {
-        setLatestAnswer(null);
-      }
+    onSuccess: () => {
       toast.success('Riwayat konsultasi dihapus.');
       queryClient.invalidateQueries({ queryKey: ['ai-consultations'] });
     },
@@ -125,82 +93,92 @@ export const AIAssistantPage: React.FC = () => {
     );
   }
 
+  const DevelopmentNotice = () => (
+    <Card className="border-[#B58328]/40 bg-[#FAF9F5] p-5 dark:border-[#D4A64A]/40 dark:bg-[#1A2D23]">
+      <div className="flex items-start gap-3.5">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#B58328]/15 text-[#B58328] dark:bg-[#D4A64A]/15 dark:text-[#D4A64A]">
+          <Clock className="h-5 w-5" />
+        </div>
+        <div className="space-y-1 text-sm leading-relaxed text-[#14241B] dark:text-[#F2F5F0]">
+          <p className="font-display text-base font-semibold">
+            Fitur Asisten AI Sedang Dalam Pengembangan
+          </p>
+          <p className="text-xs leading-relaxed text-[#52665A] dark:text-[#9EB3A6]">
+            Layanan konsultasi pintar saat ini dinonaktifkan sementara untuk proses
+            penyempurnaan sistem. Seluruh fitur utama seperti koleksi burung, rawatan
+            harian, pemantauan kesehatan, analisis cuaca, mastering audio, dan agenda
+            lomba tetap dapat digunakan seperti biasa.
+          </p>
+        </div>
+      </div>
+    </Card>
+  );
+
   if (!firebaseUser) {
     return (
-      <Card className="mx-auto max-w-lg p-8 text-center">
-        <Bot className="mx-auto h-10 w-10 text-[#1B4332] dark:text-[#52B788]" />
-        <h2 className="mt-4 font-display text-2xl font-semibold text-[#14241B] dark:text-[#F2F5F0]">
-          Asisten AI BirdCare
-        </h2>
-        <p className="mt-2 text-sm text-[#52665A] dark:text-[#9EB3A6]">
-          Masuk untuk berkonsultasi mengenai rawatan harian, kesehatan, cuaca, dan setting
-          lomba berdasarkan profil burung Anda.
-        </p>
-        <div className="mt-6 flex justify-center">
-          <Button onClick={() => signInWithGoogle()} disabled={isSigningIn}>
-            <LogIn className="h-4 w-4" />
-            <span>{isSigningIn ? 'Menghubungkan...' : 'Masuk dengan Google'}</span>
-          </Button>
-        </div>
-      </Card>
+      <div className="mx-auto max-w-2xl space-y-6">
+        <DevelopmentNotice />
+
+        <Card className="p-8 text-center">
+          <Bot className="mx-auto h-10 w-10 text-[#1B4332] dark:text-[#52B788]" />
+          <h2 className="mt-4 font-display text-2xl font-semibold text-[#14241B] dark:text-[#F2F5F0]">
+            Asisten AI BirdCare
+          </h2>
+          <p className="mt-2 text-sm text-[#52665A] dark:text-[#9EB3A6]">
+            Fitur ini akan segera hadir untuk membantu menganalisis rawatan harian,
+            kesehatan, cuaca, dan persiapan lomba burung Anda.
+          </p>
+          <div className="mt-6 flex justify-center">
+            <Button onClick={() => signInWithGoogle()} disabled={isSigningIn}>
+              <LogIn className="h-4 w-4" />
+              <span>{isSigningIn ? 'Menghubungkan...' : 'Masuk dengan Google'}</span>
+            </Button>
+          </div>
+        </Card>
+      </div>
     );
   }
 
   const consultations = consultData?.consultations ?? [];
-  const geminiConfigured = consultData?.geminiConfigured ?? false;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleDisabledSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (question.trim().length < 5) {
-      toast.error('Tulis pertanyaan minimal 5 karakter.');
-      return;
-    }
-    askMutation.mutate();
+    toast.info('Fitur Asisten AI sedang dalam pengembangan.');
   };
 
   return (
     <div className="space-y-6">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-[#B58328] dark:text-[#D4A64A]">
-          Konsultasi Cerdas Perawatan Burung
+          Konsultasi Perawatan Burung
         </p>
         <h2 className="mt-1 font-display text-2xl font-bold text-[#14241B] dark:text-[#F2F5F0]">
           Asisten AI Perawatan Burung
         </h2>
         <p className="mt-1 text-sm text-[#52665A] dark:text-[#9EB3A6]">
-          Menyusun saran berbasis profil individu, catatan kesehatan/mabung, histori
-          gantangan, dan kondisi cuaca lokal Anda.
+          Pendamping konsultasi rawatan harian, kondisi kesehatan/mabung, histori
+          gantangan, dan penyesuaian cuaca lokal.
         </p>
       </div>
 
-      {!geminiConfigured && (
-        <Card className="border-[#B58328]/40 bg-[#FAF9F5] p-4 dark:border-[#D4A64A]/40 dark:bg-[#1A2D23]">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#B58328] dark:text-[#D4A64A]" />
-            <div className="text-xs leading-relaxed text-[#14241B] dark:text-[#F2F5F0]">
-              <p className="font-semibold">
-                Layanan Asisten AI sedang tidak aktif
-              </p>
-              <p className="mt-1 text-[#52665A] dark:text-[#9EB3A6]">
-                Fitur konsultasi AI belum diaktifkan pada server ini. Silakan hubungi
-                administrator untuk mengaktifkannya kembali.
-              </p>
-            </div>
-          </div>
-        </Card>
-      )}
+      <DevelopmentNotice />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Consultation Composer */}
-        <Card className="p-5 sm:p-6 lg:col-span-5 space-y-4">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-[#1B4332] dark:text-[#52B788]" />
-            <h3 className="font-display text-lg font-semibold text-[#14241B] dark:text-[#F2F5F0]">
-              Mulai Konsultasi Baru
-            </h3>
+        {/* Consultation Composer (Disabled during development) */}
+        <Card className="p-5 sm:p-6 lg:col-span-5 space-y-4 opacity-75">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-[#1B4332] dark:text-[#52B788]" />
+              <h3 className="font-display text-lg font-semibold text-[#14241B] dark:text-[#F2F5F0]">
+                Mulai Konsultasi Baru
+              </h3>
+            </div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#B58328] dark:text-[#D4A64A]">
+              Segera Hadir
+            </span>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleDisabledSubmit} className="space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-[#14241B] dark:text-[#F2F5F0]">
                 Konteks Burung (Opsional)
@@ -208,6 +186,7 @@ export const AIAssistantPage: React.FC = () => {
               <Select
                 value={selectedBirdId}
                 onChange={(e) => setSelectedBirdId(e.target.value)}
+                disabled
               >
                 <option value="">Umum / Ringkasan Seluruh Koleksi</option>
                 {birds.map((b) => (
@@ -216,10 +195,6 @@ export const AIAssistantPage: React.FC = () => {
                   </option>
                 ))}
               </Select>
-              <p className="mt-1 text-[11px] text-[#52665A] dark:text-[#9EB3A6]">
-                Memilih burung akan melampirkan profil rawatan, kesehatan, mabung, lomba, dan
-                cuaca kota Anda secara otomatis.
-              </p>
             </div>
 
             <div>
@@ -229,6 +204,7 @@ export const AIAssistantPage: React.FC = () => {
               <Select
                 value={topic}
                 onChange={(e) => setTopic(e.target.value as AiTopic)}
+                disabled
               >
                 {AI_TOPICS.map((t) => (
                   <option key={t} value={t}>
@@ -247,11 +223,8 @@ export const AIAssistantPage: React.FC = () => {
                   <button
                     key={qp.label}
                     type="button"
-                    onClick={() => {
-                      setTopic(qp.topic);
-                      setQuestion(qp.prompt);
-                    }}
-                    className="rounded-lg border border-[#DDE5DC] bg-[#F1F5F0]/70 px-2.5 py-1.5 text-left text-[11px] font-medium text-[#14241B] transition-colors hover:border-[#1B4332] dark:border-[#243B2F] dark:bg-[#1A2D23] dark:text-[#F2F5F0] dark:hover:border-[#52B788]"
+                    disabled
+                    className="cursor-not-allowed rounded-lg border border-[#DDE5DC] bg-[#F1F5F0]/70 px-2.5 py-1.5 text-left text-[11px] font-medium text-[#52665A] dark:border-[#243B2F] dark:bg-[#1A2D23] dark:text-[#9EB3A6]"
                   >
                     {qp.label}
                   </button>
@@ -265,47 +238,22 @@ export const AIAssistantPage: React.FC = () => {
               </label>
               <Textarea
                 rows={4}
-                placeholder="Contoh: Murai saya habis mabung 85%, apakah sudah aman dijemur 20 menit dan dinaikkan jangkriknya?"
+                disabled
+                placeholder="Fitur konsultasi AI sedang dalam tahap pengembangan dan akan segera aktif kembali."
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
               />
             </div>
 
-            <Button
-              type="submit"
-              disabled={askMutation.isPending}
-              className="w-full justify-center"
-            >
-              <Send className="h-4 w-4" />
-              <span>
-                {askMutation.isPending ? 'Menganalisis Data...' : 'Kirim Konsultasi'}
-              </span>
+            <Button type="submit" disabled className="w-full justify-center">
+              <Clock className="h-4 w-4" />
+              <span>Sedang Dalam Pengembangan</span>
             </Button>
           </form>
         </Card>
 
-        {/* Latest Answer + History */}
+        {/* History */}
         <div className="space-y-4 lg:col-span-7">
-          {latestAnswer && (
-            <Card className="border-[#1B4332]/40 p-5 sm:p-6 space-y-3 dark:border-[#52B788]/40">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#1B4332] dark:text-[#52B788]">
-                  Jawaban Terbaru · {latestAnswer.topic}
-                  {latestAnswer.birdName ? ` · ${latestAnswer.birdName}` : ''}
-                </p>
-                <span className="font-mono text-[11px] text-[#52665A] dark:text-[#9EB3A6]">
-                  {latestAnswer.modelUsed}
-                </span>
-              </div>
-              <p className="text-sm font-semibold text-[#14241B] dark:text-[#F2F5F0]">
-                {latestAnswer.userQuestion}
-              </p>
-              <div className="border-t border-[#DDE5DC] pt-3 whitespace-pre-wrap text-sm leading-relaxed text-[#14241B] dark:border-[#243B2F] dark:text-[#F2F5F0]">
-                {latestAnswer.aiAnswer}
-              </div>
-            </Card>
-          )}
-
           <Card className="p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-lg font-semibold text-[#14241B] dark:text-[#F2F5F0]">
@@ -320,10 +268,11 @@ export const AIAssistantPage: React.FC = () => {
               <div className="rounded-xl border border-dashed border-[#DDE5DC] p-6 text-center dark:border-[#243B2F]">
                 <Bot className="mx-auto h-8 w-8 text-[#52665A] dark:text-[#9EB3A6]" />
                 <p className="mt-2 text-sm font-medium text-[#14241B] dark:text-[#F2F5F0]">
-                  Belum ada riwayat konsultasi AI
+                  Asisten AI Sedang Dalam Pengembangan
                 </p>
                 <p className="mt-1 text-xs text-[#52665A] dark:text-[#9EB3A6]">
-                  Pilih burung dan ajukan pertanyaan untuk menyimpan rekomendasi terpersonalisasi.
+                  Riwayat konsultasi akan tampil di sini setelah layanan Asisten AI
+                  diaktifkan kembali.
                 </p>
               </div>
             ) : (
