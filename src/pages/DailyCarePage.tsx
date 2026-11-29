@@ -90,7 +90,7 @@ export const DailyCarePage: React.FC = () => {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-medium text-[#52665A] dark:text-[#9EB3A6]">
-            Fase 3 · Manajemen Rawatan Harian &amp; Penjadwalan
+            Manajemen Rawatan Harian &amp; Penjadwalan
           </p>
           <h2 className="mt-1 font-display text-2xl font-bold text-[#14241B] dark:text-[#F2F5F0]">
             Rawatan Harian &amp; Jadwal Burung

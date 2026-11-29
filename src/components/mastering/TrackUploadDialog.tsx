@@ -32,10 +32,10 @@ const uploadSchema = z.object({
   category: z.enum(['Tembakan', 'Roll Speed', 'Isian Variasi', 'Terapi & Relaksasi']),
   recommendedPhase: z.enum(['Harian', 'Mabung', 'Pra-Lomba', 'Pemulihan', 'Semua']),
   durationSeconds: z
-    .number()
+    .number({ message: 'Durasi harus berupa angka detik' })
     .int()
     .min(1, 'Durasi minimal 1 detik')
-    .max(7200, 'Durasi maksimal 7200 detik'),
+    .max(3600, 'Durasi maksimal 3600 detik'),
   notes: z.string().trim().max(400, 'Maksimal 400 karakter').optional(),
 });
 
@@ -44,11 +44,13 @@ type UploadFormValues = z.infer<typeof uploadSchema>;
 interface TrackUploadDialogProps {
   open: boolean;
   onClose: () => void;
+  onUploaded?: () => void;
 }
 
 export const TrackUploadDialog: React.FC<TrackUploadDialogProps> = ({
   open,
   onClose,
+  onUploaded,
 }) => {
   const queryClient = useQueryClient();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -99,7 +101,7 @@ export const TrackUploadDialog: React.FC<TrackUploadDialogProps> = ({
     probe.src = tempUrl;
     probe.onloadedmetadata = () => {
       if (Number.isFinite(probe.duration) && probe.duration >= 1) {
-        setValue('durationSeconds', Math.min(7200, Math.round(probe.duration)));
+        setValue('durationSeconds', Math.min(3600, Math.round(probe.duration)));
       }
       URL.revokeObjectURL(tempUrl);
     };
@@ -123,9 +125,15 @@ export const TrackUploadDialog: React.FC<TrackUploadDialogProps> = ({
         notes: values.notes || null,
       });
     },
-    onSuccess: () => {
-      toast.success('Audio masteran pribadi berhasil diunggah.');
+    onSuccess: (createdTrack) => {
+      if (createdTrack.audioUrl.startsWith('local-idb://')) {
+        toast.success('Audio masteran berhasil ditambahkan ke pustaka perangkat.');
+      } else {
+        toast.success('Audio masteran berhasil diunggah ke pustaka studio.');
+      }
       queryClient.invalidateQueries({ queryKey: ['mastering-tracks'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-mastering-tracks'] });
+      onUploaded?.();
       reset();
       setSelectedFile(null);
       onClose();
@@ -139,8 +147,8 @@ export const TrackUploadDialog: React.FC<TrackUploadDialogProps> = ({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Unggah Audio Masteran Pribadi"
-      description="Audio disimpan privat hanya untuk akun Anda (MP3, WAV, OGG, M4A, WebM, maksimal 15 MB)."
+      title="Unggah Audio Masteran"
+      description="Tambahkan berkas audio masteran (MP3, WAV, OGG, M4A, WebM, maksimal 15 MB) ke pustaka studio."
     >
       <form
         onSubmit={handleSubmit((values) => {
@@ -232,7 +240,7 @@ export const TrackUploadDialog: React.FC<TrackUploadDialogProps> = ({
             <Input
               type="number"
               min={1}
-              max={7200}
+              max={3600}
               {...register('durationSeconds', { valueAsNumber: true })}
             />
             {errors.durationSeconds && (

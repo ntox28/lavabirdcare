@@ -134,7 +134,7 @@ export const AIAssistantPage: React.FC = () => {
         </h2>
         <p className="mt-2 text-sm text-[#52665A] dark:text-[#9EB3A6]">
           Masuk untuk berkonsultasi mengenai rawatan harian, kesehatan, cuaca, dan setting
-          lomba berdasarkan data profil burung Anda di database.
+          lomba berdasarkan profil burung Anda.
         </p>
         <div className="mt-6 flex justify-center">
           <Button onClick={() => signInWithGoogle()} disabled={isSigningIn}>
@@ -162,14 +162,14 @@ export const AIAssistantPage: React.FC = () => {
     <div className="space-y-6">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wider text-[#B58328] dark:text-[#D4A64A]">
-          Server-Side Gemini AI Consultation
+          Konsultasi Cerdas Perawatan Burung
         </p>
         <h2 className="mt-1 font-display text-2xl font-bold text-[#14241B] dark:text-[#F2F5F0]">
           Asisten AI Perawatan Burung
         </h2>
         <p className="mt-1 text-sm text-[#52665A] dark:text-[#9EB3A6]">
-          Menyusun saran berbasis data profil individu, catatan kesehatan/mabung, histori
-          gantangan, dan cuaca lokal Anda secara aman di server.
+          Menyusun saran berbasis profil individu, catatan kesehatan/mabung, histori
+          gantangan, dan kondisi cuaca lokal Anda.
         </p>
       </div>
 
@@ -179,13 +179,11 @@ export const AIAssistantPage: React.FC = () => {
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#B58328] dark:text-[#D4A64A]" />
             <div className="text-xs leading-relaxed text-[#14241B] dark:text-[#F2F5F0]">
               <p className="font-semibold">
-                Kunci GEMINI_API_KEY belum aktif di Secrets lingkungan server
+                Layanan Asisten AI sedang tidak aktif
               </p>
               <p className="mt-1 text-[#52665A] dark:text-[#9EB3A6]">
-                Untuk menjaga keamanan, pemanggilan Gemini API hanya dilakukan di server dan
-                tidak meminta API key melalui form antarmuka. Tambahkan variabel{' '}
-                <code className="font-mono">GEMINI_API_KEY</code> pada Settings &gt; Secrets
-                untuk mengaktifkan konsultasi AI langsung.
+                Fitur konsultasi AI belum diaktifkan pada server ini. Silakan hubungi
+                administrator untuk mengaktifkannya kembali.
               </p>
             </div>
           </div>

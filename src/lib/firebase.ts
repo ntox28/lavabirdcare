@@ -17,6 +17,8 @@ googleAuthProvider.setCustomParameters({
 
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const storage = getStorage(app);
+storage.maxUploadRetryTime = 12000;
+storage.maxOperationRetryTime = 12000;
 
 export enum OperationType {
   CREATE = 'create',

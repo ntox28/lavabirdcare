@@ -104,7 +104,7 @@ export const MasteringStudioPage: React.FC = () => {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold tracking-wide text-[#B58328] dark:text-[#D4A64A]">
-            Fase 6 · Audio Pemasteran &amp; Mode Offline
+            Audio Pemasteran &amp; Pemutar Offline
           </p>
           <h2 className="mt-1 font-display text-2xl font-bold text-[#14241B] sm:text-3xl dark:text-[#F2F5F0]">
             Mastering Studio

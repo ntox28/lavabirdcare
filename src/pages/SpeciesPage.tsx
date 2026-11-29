@@ -37,8 +37,8 @@ export const SpeciesPage: React.FC = () => {
           Ensiklopedia Spesies Burung Kicau
         </h2>
         <p className="mt-1 text-sm text-[#52665A] dark:text-[#9EB3A6]">
-          Basis pengetahuan terstruktur langsung dari database untuk pakan, jemur, mandi,
-          pemasteran, kesehatan, hingga setelan lomba.
+          Panduan lengkap untuk pakan, penjemuran, pemandian, pemasteran, kesehatan,
+          hingga setelan lomba.
         </p>
       </div>
 

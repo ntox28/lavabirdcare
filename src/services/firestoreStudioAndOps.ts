@@ -339,6 +339,11 @@ async function resolveTrackBlob(track: MasteringTrack): Promise<Blob> {
       'cililin') as SynthPresetKey;
     return getSynthesizedTrackBlob(preset, track.durationSeconds || 16);
   }
+  if (track.audioUrl.startsWith('local-idb://')) {
+    throw new Error(
+      `Audio pribadi "${track.title}" tersimpan di cache lokal perangkat asal dan belum berada di Firebase Storage.`
+    );
+  }
   const res = await fetch(track.audioUrl);
   if (!res.ok) {
     throw new Error(`Gagal mengunduh audio "${track.title}".`);
@@ -374,6 +379,28 @@ export async function downloadTrackForOffline(track: MasteringTrack): Promise<vo
   });
 }
 
+function uploadBytesWithTimeout(
+  ref: ReturnType<typeof storageRef>,
+  file: File,
+  contentType: string,
+  timeoutMs = 12000
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('storage/timeout'));
+    }, timeoutMs);
+    uploadBytes(ref, file, { contentType })
+      .then(() => {
+        clearTimeout(timer);
+        resolve();
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
+
 export async function uploadCustomMasteringTrack(payload: {
   file: File;
   title: string;
@@ -392,38 +419,57 @@ export async function uploadCustomMasteringTrack(payload: {
   }
 
   const id = nextNumericId();
-  const ext = payload.file.name.split('.').pop()?.toLowerCase() || 'mp3';
-  const storageKey = `users/${user.uid}/mastering-audio/${id}.${ext}`;
+  const ext = (payload.file.name.split('.').pop()?.toLowerCase() || 'mp3').replace(
+    /[^a-z0-9]/g,
+    ''
+  ) || 'mp3';
+  const safeMime = (payload.file.type || 'audio/mpeg').slice(0, 60);
+  const safeDuration = Number.isFinite(payload.durationSeconds)
+    ? Math.max(1, Math.min(3600, Math.round(payload.durationSeconds)))
+    : 30;
+  const safeTitle = payload.title.trim().slice(0, 120);
+  const safeSource = payload.sourceBirdName.trim().slice(0, 80);
+  const safeNotes = cleanOptStr(payload.notes);
+  const truncatedNotes = safeNotes ? safeNotes.slice(0, 500) : null;
 
+  let storageKey = `users/${user.uid}/mastering-audio/${id}.${ext}`;
   let audioUrl: string;
+
   try {
     const fileRef = storageRef(storage, storageKey);
-    await uploadBytes(fileRef, payload.file, {
-      contentType: payload.file.type || 'audio/mpeg',
-    });
+    await uploadBytesWithTimeout(fileRef, payload.file, safeMime, 12000);
     audioUrl = await getDownloadURL(fileRef);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    throw new Error(
-      `Gagal mengunggah audio ke Firebase Storage (${msg}). Pastikan Firebase Storage sudah diaktifkan dan Storage Rules mengizinkan akses pengguna.`
+    console.warn(
+      'Firebase Storage unavailable for mastering upload, falling back to IndexedDB:',
+      err
     );
+    storageKey = `indexeddb://${id}`;
+    audioUrl = `local-idb://${id}`;
   }
+
+  await cacheMasteringAudioBlob({
+    trackId: id,
+    title: safeTitle,
+    mimeType: safeMime,
+    blob: payload.file,
+  });
 
   const docData = {
     id,
     userUid: user.uid,
     slug: null,
-    title: payload.title.trim(),
-    sourceBirdName: payload.sourceBirdName.trim(),
+    title: safeTitle,
+    sourceBirdName: safeSource,
     category: payload.category,
     recommendedPhase: payload.recommendedPhase,
     recommendedSpeciesSlugs: (payload.recommendedSpeciesSlugs ?? []).slice(0, 20),
-    durationSeconds: Math.max(1, Math.min(3600, Math.round(payload.durationSeconds))),
+    durationSeconds: safeDuration,
     storageKey,
-    mimeType: payload.file.type || 'audio/mpeg',
+    mimeType: safeMime,
     fileSizeBytes: payload.file.size,
     synthPreset: null,
-    notes: cleanOptStr(payload.notes),
+    notes: truncatedNotes,
     isSystemDefault: false,
     audioUrl,
     createdAt: serverTimestamp(),
@@ -448,7 +494,7 @@ export async function deleteCustomMasteringTrack(trackId: number) {
   const snap = await getDoc(docRef);
   if (snap.exists()) {
     const sk = snap.data().storageKey as string | null;
-    if (sk) {
+    if (sk && !sk.startsWith('indexeddb://')) {
       await deleteObject(storageRef(storage, sk)).catch(() => undefined);
     }
   }

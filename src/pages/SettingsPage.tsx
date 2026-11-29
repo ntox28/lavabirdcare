@@ -111,7 +111,8 @@ export const SettingsPage: React.FC = () => {
           Pengaturan Akun &amp; Aplikasi
         </h2>
         <p className="mt-1 text-sm text-[#52665A] dark:text-[#9EB3A6]">
-          Atur profil pribadi, lokasi referensi cuaca, tampilan, serta penyimpanan offline PWA.
+          Atur profil pribadi, lokasi referensi cuaca, tampilan, serta penyimpanan offline
+          aplikasi.
         </p>
       </div>
 
@@ -160,7 +161,7 @@ export const SettingsPage: React.FC = () => {
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-[#14241B] dark:text-[#F2F5F0]">
-                  Kota Utama (Persiapan Weather Intelligence)
+                  Kota Utama (Referensi Cuaca)
                 </label>
                 <Select {...register('city')}>
                   {Object.keys(CITY_COORDINATES).map((cityName) => (
@@ -225,11 +226,11 @@ export const SettingsPage: React.FC = () => {
           <Database className="mt-0.5 h-5 w-5 shrink-0 text-[#1B4332] dark:text-[#52B788]" />
           <div className="flex-1">
             <h3 className="font-display text-lg font-semibold text-[#14241B] dark:text-[#F2F5F0]">
-              PWA &amp; Penyimpanan Offline (IndexedDB)
+              Aplikasi &amp; Penyimpanan Offline
             </h3>
             <p className="mt-1 text-sm text-[#52665A] dark:text-[#9EB3A6]">
-              LaVa BirdCare menyimpan data spesies dan koleksi terakhir di IndexedDB melalui
-              Dexie.js agar tetap dapat dibuka saat sinyal lemah di arena lomba.
+              LaVa BirdCare menyimpan data spesies, prakiraan cuaca, dan materi audio pilihan
+              secara lokal di perangkat agar tetap dapat diakses saat sinyal lemah di arena lomba.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <PWAInstallButton variant="full" />

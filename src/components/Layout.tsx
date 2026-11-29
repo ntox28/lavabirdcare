@@ -50,7 +50,7 @@ function getPageTitle(pathname: string) {
   if (pathname.startsWith('/cuaca')) return 'Weather Intelligence';
   if (pathname.startsWith('/asisten-ai')) return 'Asisten AI BirdCare';
   if (pathname.startsWith('/notifikasi')) return 'Pusat Notifikasi';
-  if (pathname.startsWith('/admin')) return 'Panel Admin Konten';
+  if (pathname.startsWith('/admin')) return 'Panel Admin';
   if (pathname.startsWith('/spesies/')) return 'Panduan Spesies';
   if (pathname.startsWith('/spesies')) return 'Ensiklopedia Spesies';
   if (pathname.startsWith('/pengaturan')) return 'Pengaturan Akun';

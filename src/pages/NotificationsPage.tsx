@@ -146,7 +146,7 @@ export const NotificationsPage: React.FC = () => {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[#B58328] dark:text-[#D4A64A]">
-            Notifications &amp; Smart Reminders
+            Notifikasi &amp; Pengingat
           </p>
           <h2 className="mt-1 font-display text-2xl font-bold text-[#14241B] dark:text-[#F2F5F0]">
             Pusat Notifikasi

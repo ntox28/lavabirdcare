@@ -22,7 +22,7 @@ export class ErrorBoundary extends React.Component<
       const parsed = JSON.parse(message) as { error?: string; operationType?: string };
       if (parsed?.error) {
         if (parsed.error.toLowerCase().includes('permission') || parsed.error.toLowerCase().includes('insufficient')) {
-          message = 'Akses ke data Firebase ditolak atau sesi Anda perlu dimuat ulang. Silakan masuk ulang atau muat ulang halaman.';
+          message = 'Akses data ditolak atau sesi Anda perlu dimuat ulang. Silakan masuk ulang atau muat ulang halaman.';
         } else {
           message = parsed.error;
         }

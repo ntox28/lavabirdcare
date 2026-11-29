@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AudioLines,
   CloudLightning,
   Feather,
   Lock,
@@ -17,10 +18,12 @@ import {
   createAdminSpecies,
   createAdminWeatherRule,
   deleteAdminWeatherRule,
+  deleteCustomMasteringTrack,
   fetchAdminOverview,
   fetchAdminSpecies,
   fetchAdminUsers,
   fetchAdminWeatherRules,
+  fetchMasteringTracks,
   updateAdminSpecies,
   updateAdminUserRole,
   updateAdminWeatherRule,
@@ -30,8 +33,13 @@ import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Dialog, Skeleton } from '../components/ui/dialog';
 import { Input, Select, Textarea } from '../components/ui/fields';
+import { TrackUploadDialog } from '../components/mastering/TrackUploadDialog';
+import {
+  formatAudioSeconds,
+  formatFileSize,
+} from '../components/mastering/masteringConstants';
 
-type AdminTab = 'overview' | 'species' | 'weather' | 'users';
+type AdminTab = 'overview' | 'species' | 'weather' | 'audio' | 'users';
 
 export const AdminCmsPage: React.FC = () => {
   const { firebaseUser, profile, isAuthReady, isSigningIn, signInWithGoogle } = useAuth();
@@ -87,6 +95,8 @@ export const AdminCmsPage: React.FC = () => {
     isActive: true,
   });
 
+  const [audioUploadOpen, setAudioUploadOpen] = useState(false);
+
   const isAdmin = Boolean(firebaseUser && profile?.role === 'admin');
 
   const { data: overview, isLoading: overviewLoading } = useQuery({
@@ -105,6 +115,12 @@ export const AdminCmsPage: React.FC = () => {
     queryKey: ['admin-weather-rules'],
     queryFn: fetchAdminWeatherRules,
     enabled: isAdmin && activeTab === 'weather',
+  });
+
+  const { data: masteringTracks = [], isLoading: tracksLoading } = useQuery({
+    queryKey: ['admin-mastering-tracks'],
+    queryFn: () => fetchMasteringTracks(),
+    enabled: isAdmin && activeTab === 'audio',
   });
 
   const { data: usersList = [], isLoading: usersLoading } = useQuery({
@@ -239,6 +255,16 @@ export const AdminCmsPage: React.FC = () => {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const deleteTrackMutation = useMutation({
+    mutationFn: (trackId: number) => deleteCustomMasteringTrack(trackId),
+    onSuccess: () => {
+      toast.success('Audio masteran berhasil dihapus.');
+      queryClient.invalidateQueries({ queryKey: ['admin-mastering-tracks'] });
+      queryClient.invalidateQueries({ queryKey: ['mastering-tracks'] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
   if (!isAuthReady) {
     return <Skeleton className="h-64 w-full" />;
   }
@@ -269,7 +295,7 @@ export const AdminCmsPage: React.FC = () => {
       <Card className="mx-auto max-w-lg p-8 text-center">
         <ShieldAlert className="mx-auto h-10 w-10 text-[#B91C1C]" />
         <h2 className="mt-4 font-display text-2xl font-semibold text-[#14241B] dark:text-[#F2F5F0]">
-          Akses Terbatas Administrator (403)
+          Akses Terbatas Administrator
         </h2>
         <p className="mt-2 text-sm text-[#52665A] dark:text-[#9EB3A6]">
           Akun <span className="font-mono">{profile.email}</span> terdaftar dengan peran{' '}
@@ -389,13 +415,13 @@ export const AdminCmsPage: React.FC = () => {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-[#B58328] dark:text-[#D4A64A]">
-            Role-Based Admin CMS
+            Administrasi Sistem
           </p>
           <h2 className="mt-1 font-display text-2xl font-bold text-[#14241B] dark:text-[#F2F5F0]">
-            Panel Admin Konten LaVa BirdCare
+            Panel Admin LaVa BirdCare
           </h2>
           <p className="mt-1 text-sm text-[#52665A] dark:text-[#9EB3A6]">
-            Kelola ensiklopedia spesies global, aturan cuaca cerdas, dan peran pengguna.
+            Kelola ensiklopedia spesies, aturan cuaca, materi audio masteran, dan peran pengguna.
           </p>
         </div>
         <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#1B4332] dark:text-[#52B788]">
@@ -407,9 +433,10 @@ export const AdminCmsPage: React.FC = () => {
       {/* Tabs */}
       <div className="flex flex-wrap gap-1 rounded-xl bg-[#F1F5F0] p-1.5 dark:bg-[#1A2D23]">
         {[
-          { key: 'overview', label: 'Ringkasan Sistem' },
+          { key: 'overview', label: 'Ringkasan' },
           { key: 'species', label: 'Kelola Spesies' },
           { key: 'weather', label: 'Aturan Cuaca' },
+          { key: 'audio', label: 'Audio Masteran' },
           { key: 'users', label: 'Pengguna & Peran' },
         ].map((tab) => (
           <button
@@ -475,7 +502,7 @@ export const AdminCmsPage: React.FC = () => {
                   {overview.totalBirds} burung
                 </p>
                 <p className="mt-1 text-xs text-[#52665A] dark:text-[#9EB3A6]">
-                  {overview.totalCompetitions} lomba · {overview.totalAiConsultations} AI log
+                  {overview.totalCompetitions} lomba · {overview.totalAiConsultations} konsultasi AI
                 </p>
               </Card>
             </div>
@@ -556,7 +583,7 @@ export const AdminCmsPage: React.FC = () => {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-display text-lg font-semibold text-[#14241B] dark:text-[#F2F5F0]">
-              Aturan Weather Intelligence ({weatherRules.length})
+              Aturan Evaluasi Cuaca ({weatherRules.length})
             </h3>
             <Button size="sm" onClick={openNewRuleModal}>
               <Plus className="h-4 w-4" />
@@ -630,7 +657,91 @@ export const AdminCmsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Tab 4: Users & Roles */}
+      {/* Tab 4: Audio Masteran */}
+      {activeTab === 'audio' && (
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="font-display text-lg font-semibold text-[#14241B] dark:text-[#F2F5F0]">
+                Manajemen Audio Masteran ({masteringTracks.length})
+              </h3>
+              <p className="text-xs text-[#52665A] dark:text-[#9EB3A6]">
+                Unggah dan kelola materi suara tambahan untuk pustaka Mastering Studio.
+              </p>
+            </div>
+            <Button size="sm" onClick={() => setAudioUploadOpen(true)}>
+              <Plus className="h-4 w-4" />
+              <span>Unggah Audio Masteran</span>
+            </Button>
+          </div>
+
+          {tracksLoading ? (
+            <Skeleton className="h-48 w-full" />
+          ) : masteringTracks.length === 0 ? (
+            <Card className="p-8 text-center">
+              <AudioLines className="mx-auto h-9 w-9 text-[#52665A] dark:text-[#9EB3A6]" />
+              <p className="mt-3 text-sm font-medium text-[#14241B] dark:text-[#F2F5F0]">
+                Belum ada materi audio masteran tersedia.
+              </p>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {masteringTracks.map((track) => (
+                <Card key={track.id} className="p-4 flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#52665A] dark:text-[#9EB3A6]">
+                      {track.isSystemDefault ? 'Bawaan Sistem' : 'Audio Tambahan'} · {track.category} · Fase {track.recommendedPhase}
+                    </p>
+                    <h4 className="mt-1 truncate font-display text-base font-semibold text-[#14241B] dark:text-[#F2F5F0]">
+                      {track.title}
+                    </h4>
+                    <p className="mt-0.5 text-xs text-[#52665A] dark:text-[#9EB3A6]">
+                      {track.sourceBirdName} ·{' '}
+                      <span className="font-mono tabular-nums">
+                        {formatAudioSeconds(track.durationSeconds)}
+                      </span>
+                      {track.fileSizeBytes ? (
+                        <>
+                          {' · '}
+                          <span className="font-mono tabular-nums">
+                            {formatFileSize(track.fileSizeBytes)}
+                          </span>
+                        </>
+                      ) : null}
+                    </p>
+                    {track.notes && (
+                      <p className="mt-1.5 line-clamp-2 text-xs text-[#52665A] dark:text-[#9EB3A6]">
+                        {track.notes}
+                      </p>
+                    )}
+                  </div>
+
+                  {!track.isSystemDefault && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={deleteTrackMutation.isPending}
+                      onClick={() => deleteTrackMutation.mutate(track.id)}
+                      aria-label={`Hapus audio ${track.title}`}
+                      className="shrink-0"
+                    >
+                      <Trash2 className="h-4 w-4 text-[#B91C1C]" />
+                    </Button>
+                  )}
+                </Card>
+              ))}
+            </div>
+          )}
+
+          <TrackUploadDialog
+            open={audioUploadOpen}
+            onClose={() => setAudioUploadOpen(false)}
+          />
+        </div>
+      )}
+
+      {/* Tab 5: Users & Roles */}
       {activeTab === 'users' && (
         <Card className="p-5 sm:p-6 space-y-4">
           <div className="flex items-center gap-2">

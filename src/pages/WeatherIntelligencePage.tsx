@@ -182,7 +182,7 @@ export const WeatherIntelligencePage: React.FC = () => {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-xs font-medium text-[#52665A] dark:text-[#9EB3A6]">
-            Fase 5 · Open-Meteo &amp; Aturan Cuaca Database
+            Analisis Cuaca &amp; Rekomendasi Rawatan
           </p>
           <h2 className="mt-1 font-display text-2xl font-bold text-[#14241B] dark:text-[#F2F5F0]">
             Weather Intelligence &amp; Saran Rawatan
@@ -327,7 +327,7 @@ export const WeatherIntelligencePage: React.FC = () => {
           <p className="mt-1 text-sm text-[#52665A] dark:text-[#9EB3A6]">
             {error instanceof Error
               ? error.message
-              : 'Gagal terhubung ke layanan prakiraan Open-Meteo.'}
+              : 'Gagal terhubung ke layanan prakiraan cuaca.'}
           </p>
           <div className="mt-4">
             <Button type="button" size="sm" onClick={() => refetch()}>
@@ -552,7 +552,7 @@ export const WeatherIntelligencePage: React.FC = () => {
             </div>
           </Card>
 
-          {/* Database Rules Reference */}
+          {/* Weather Rules Reference */}
           <WeatherRulesReferencePanel
             rules={data.rules}
             matchedGlobalRuleIds={data.matchedGlobalRuleIds}

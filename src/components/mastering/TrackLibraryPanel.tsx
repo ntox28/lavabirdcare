@@ -4,22 +4,15 @@ import {
   HardDriveDownload,
   Loader2,
   Play,
-  Plus,
   Search,
-  Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { MasteringTrack } from '../../types/birdcare';
-import {
-  deleteCustomMasteringTrack,
-  downloadTrackForOffline,
-} from '../../services/api';
+import { downloadTrackForOffline } from '../../services/api';
 import { removeCachedMasteringAudioBlob } from '../../lib/offlineDb';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { Input, Select } from '../ui/fields';
-import { TrackUploadDialog } from './TrackUploadDialog';
 import {
   MASTERING_CATEGORIES,
   MASTERING_PHASES,
@@ -31,7 +24,7 @@ interface TrackLibraryPanelProps {
   tracks: MasteringTrack[];
   cachedTrackIds: Set<number>;
   activeTrackId?: number | null;
-  isAuthenticated: boolean;
+  isAuthenticated?: boolean;
   onPlayTrack: (track: MasteringTrack) => void;
   onCacheChanged: () => void;
 }
@@ -40,17 +33,14 @@ export const TrackLibraryPanel: React.FC<TrackLibraryPanelProps> = ({
   tracks,
   cachedTrackIds,
   activeTrackId,
-  isAuthenticated,
   onPlayTrack,
   onCacheChanged,
 }) => {
-  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('Semua');
   const [phaseFilter, setPhaseFilter] = useState<string>('Semua');
   const [offlineOnly, setOfflineOnly] = useState(false);
   const [cachingTrackId, setCachingTrackId] = useState<number | null>(null);
-  const [uploadOpen, setUploadOpen] = useState(false);
 
   const filteredTracks = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -76,18 +66,6 @@ export const TrackLibraryPanel: React.FC<TrackLibraryPanelProps> = ({
     });
   }, [tracks, search, categoryFilter, phaseFilter, offlineOnly, cachedTrackIds]);
 
-  const deleteTrackMutation = useMutation({
-    mutationFn: (trackId: number) => deleteCustomMasteringTrack(trackId),
-    onSuccess: () => {
-      toast.success('Audio pribadi berhasil dihapus.');
-      queryClient.invalidateQueries({ queryKey: ['mastering-tracks'] });
-      onCacheChanged();
-    },
-    onError: (err: Error) => {
-      toast.error(err.message || 'Gagal menghapus audio.');
-    },
-  });
-
   const handleToggleOfflineCache = async (track: MasteringTrack) => {
     if (cachedTrackIds.has(track.id)) {
       await removeCachedMasteringAudioBlob(track.id);
@@ -112,22 +90,13 @@ export const TrackLibraryPanel: React.FC<TrackLibraryPanelProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="font-display text-lg font-semibold text-[#14241B] dark:text-[#F2F5F0]">
-            Pustaka Audio Pemasteran
-          </h3>
-          <p className="text-xs text-[#52665A] dark:text-[#9EB3A6]">
-            Simpan materi ke IndexedDB agar tetap dapat diputar di lapangan tanpa sinyal.
-          </p>
-        </div>
-
-        {isAuthenticated && (
-          <Button type="button" size="sm" onClick={() => setUploadOpen(true)}>
-            <Plus className="h-4 w-4" />
-            <span>Unggah Audio Pribadi</span>
-          </Button>
-        )}
+      <div>
+        <h3 className="font-display text-lg font-semibold text-[#14241B] dark:text-[#F2F5F0]">
+          Pustaka Audio Pemasteran
+        </h3>
+        <p className="text-xs text-[#52665A] dark:text-[#9EB3A6]">
+          Unduh materi audio ke perangkat agar tetap dapat diputar di lapangan tanpa koneksi internet.
+        </p>
       </div>
 
       {/* Filter Bar */}
@@ -235,7 +204,7 @@ export const TrackLibraryPanel: React.FC<TrackLibraryPanelProps> = ({
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#DDE5DC] pt-3 dark:border-[#243B2F]">
                   <div className="flex items-center gap-2 text-[11px] text-[#52665A] dark:text-[#9EB3A6]">
                     <span>
-                      {track.isSystemDefault ? 'Bawaan Sistem' : 'Audio Pribadi'}
+                      {track.isSystemDefault ? 'Materi Bawaan' : 'Materi Tambahan'}
                     </span>
                     {track.fileSizeBytes && (
                       <>
@@ -291,19 +260,6 @@ export const TrackLibraryPanel: React.FC<TrackLibraryPanelProps> = ({
                         {isCached ? 'Hapus Cache' : 'Offline'}
                       </span>
                     </Button>
-
-                    {!track.isSystemDefault && isAuthenticated && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={deleteTrackMutation.isPending}
-                        onClick={() => deleteTrackMutation.mutate(track.id)}
-                        aria-label={`Hapus audio ${track.title}`}
-                      >
-                        <Trash2 className="h-3.5 w-3.5 text-[#B91C1C]" />
-                      </Button>
-                    )}
                   </div>
                 </div>
               </Card>
@@ -311,8 +267,6 @@ export const TrackLibraryPanel: React.FC<TrackLibraryPanelProps> = ({
           })}
         </div>
       )}
-
-      <TrackUploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} />
     </div>
   );
 };

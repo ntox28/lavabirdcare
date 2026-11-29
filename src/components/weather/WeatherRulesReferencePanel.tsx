@@ -64,11 +64,11 @@ export const WeatherRulesReferencePanel: React.FC<WeatherRulesReferencePanelProp
           <SlidersHorizontal className="mt-0.5 h-5 w-5 shrink-0 text-[#1B4332] dark:text-[#52B788]" />
           <div>
             <h3 className="font-display text-lg font-semibold text-[#14241B] dark:text-[#F2F5F0]">
-              Basis Aturan Cuaca Database
+              Panduan Evaluasi Kondisi Cuaca
             </h3>
             <p className="mt-0.5 text-xs text-[#52665A] dark:text-[#9EB3A6]">
-              Aturan terstruktur di PostgreSQL yang mengevaluasi tindakan jemur, mandi, kerodong,
-              dan pakan secara deterministik.
+              Aturan terstruktur yang menyesuaikan anjuran jemur, mandi, kerodong, dan pakan
+              berdasarkan kondisi cuaca terkini.
             </p>
           </div>
         </div>

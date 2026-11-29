@@ -125,7 +125,7 @@ export const CareTemplateDialog: React.FC<CareTemplateDialogProps> = ({
       open={open}
       onClose={onClose}
       title="Terapkan Template Perawatan Spesies"
-      description="Template dari database menyesuaikan karakter tiap spesies. Setelah diterapkan, Anda bebas mengubah jadwal individu tanpa memengaruhi template global."
+      description="Template perawatan menyesuaikan karakter tiap spesies. Setelah diterapkan, Anda bebas mengubah jadwal individu tanpa memengaruhi panduan standar."
       maxWidthClass="max-w-3xl"
     >
       <div className="space-y-5">

@@ -30,17 +30,6 @@ import { Skeleton } from '../components/ui/dialog';
 import { SpeciesVisual } from '../components/SpeciesVisual';
 import { WeatherGlyph, getWeatherSeverityTextClass } from '../components/weather/WeatherGlyph';
 
-const ROADMAP_PHASES = [
-  { phase: 'Fase 1', title: 'Fondasi, Auth, Database Spesies & Koleksi Dasar', status: 'Selesai' },
-  { phase: 'Fase 2', title: 'Profil Burung Lanjutan, Galeri Foto & Perawatan Individu', status: 'Selesai' },
-  { phase: 'Fase 3', title: 'Log Perawatan Harian & Jadwal Rawatan', status: 'Selesai' },
-  { phase: 'Fase 4', title: 'Pemantauan Kesehatan, Mabung & Grafik Perkembangan', status: 'Selesai' },
-  { phase: 'Fase 5', title: 'Weather Intelligence (Open-Meteo & Aturan Cuaca)', status: 'Selesai' },
-  { phase: 'Fase 6', title: 'Mastering Studio (Audio Pemasteran, Playlist & Offline)', status: 'Selesai' },
-  { phase: 'Fase 7', title: 'Manajemen Lomba, Catatan Gantangan & Notifikasi', status: 'Selesai' },
-  { phase: 'Fase 8', title: 'Asisten AI Gemini & Panel Admin Konten', status: 'Selesai' },
-];
-
 export const DashboardPage: React.FC = () => {
   const { firebaseUser, profile, stats, isSigningIn, signInWithGoogle } = useAuth();
 
@@ -100,7 +89,8 @@ export const DashboardPage: React.FC = () => {
               </h2>
               <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#52665A] sm:text-base dark:text-[#9EB3A6]">
                 Kelola profil individu burung, akses panduan resmi spesies Nusantara, dan
-                simpan data rawatan Anda secara aman dengan dukungan offline PWA.
+                simpan jadwal rawatan, kesehatan, serta persiapan lomba dengan dukungan mode
+                offline.
               </p>
             </div>
 
@@ -175,7 +165,7 @@ export const DashboardPage: React.FC = () => {
                   <Link to="/spesies">
                     <Button variant="outline">
                       <BookOpen className="h-4 w-4" />
-                      <span>Jelajahi 10 Spesies Awal</span>
+                      <span>Jelajahi Ensiklopedia Spesies</span>
                     </Button>
                   </Link>
                 </>
@@ -319,7 +309,7 @@ export const DashboardPage: React.FC = () => {
                 Koleksi Terbaru Anda
               </h3>
               <p className="text-sm text-[#52665A] dark:text-[#9EB3A6]">
-                Terisolasi khusus untuk akun Anda di database PostgreSQL.
+                Ringkasan kondisi dan kesiapan burung dalam koleksi Anda.
               </p>
             </div>
             <Link
@@ -446,41 +436,6 @@ export const DashboardPage: React.FC = () => {
             ))}
           </div>
         )}
-      </section>
-
-      {/* 8-Phase Build Transparency */}
-      <section className="rounded-2xl border border-[#DDE5DC] bg-white p-6 dark:border-[#243B2F] dark:bg-[#13211A]">
-        <div className="flex items-start gap-3">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#1B4332] dark:text-[#52B788]" />
-          <div>
-            <h3 className="font-display text-lg font-semibold text-[#14241B] dark:text-[#F2F5F0]">
-              Tahapan Pengembangan LaVa BirdCare (8 Fase)
-            </h3>
-            <p className="mt-1 text-sm text-[#52665A] dark:text-[#9EB3A6]">
-              Seluruh 8 fase LaVa BirdCare telah aktif: Fondasi, Profil Individu, Rawatan
-              Harian, Kesehatan &amp; Mabung, Weather Intelligence, Mastering Studio,
-              Manajemen Lomba &amp; Notifikasi, serta Asisten AI &amp; Admin CMS.
-            </p>
-          </div>
-        </div>
-        <div className="mt-5 grid grid-cols-1 gap-2 border-t border-[#DDE5DC] pt-4 sm:grid-cols-2 dark:border-[#243B2F]">
-          {ROADMAP_PHASES.map((item) => (
-            <div
-              key={item.phase}
-              className="flex items-center justify-between gap-4 py-1.5 text-sm"
-            >
-              <span className="text-[#14241B] dark:text-[#F2F5F0]">
-                <strong className="font-mono text-xs text-[#52665A] dark:text-[#9EB3A6]">
-                  {item.phase}
-                </strong>{' '}
-                — {item.title}
-              </span>
-              <span className="text-xs font-semibold text-[#1B4332] whitespace-nowrap dark:text-[#52B788]">
-                {item.status}
-              </span>
-            </div>
-          ))}
-        </div>
       </section>
     </div>
   );
